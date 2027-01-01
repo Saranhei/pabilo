@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  advance, burnedMs, canLight, clock, duration, light, newSession, pomodorosTotal, progress, remainingMs, snuff, type Plan,
+  advance, burnedMs, canLight, clock, duration, light, newSession, pomodorosTotal, progress, remainingMs, shortenRest, snuff, totalWithRests, type Plan,
 } from '../src/domain/session'
 
 const MIN = 60_000
@@ -61,5 +61,45 @@ describe('reloj de la vela', () => {
     expect(duration(45)).toBe('45 min')
     expect(duration(100)).toBe('1 h 40 min')
     expect(duration(120)).toBe('2 h')
+  })
+})
+
+describe('descanso largo', () => {
+  const short: Plan = { totalMin: 25, focusMin: 5, restMin: 1, longRestMin: 15, longEvery: 0 }
+
+  /** Corre la vela entera, encendiendo apenas se puede, y devuelve los minutos de cada descanso. */
+  const rests = (p: Plan) => {
+    const found: number[] = []
+    let s = newSession()
+    let now = T0
+    while (s.phase !== 'terminada') {
+      const r = advance(light(s, now), p, now + p.focusMin * MIN)
+      now += p.focusMin * MIN
+      s = r.session
+      if (s.phase !== 'descanso') continue
+      found.push((s.restEndsAt! - now) / MIN)
+      now = s.restEndsAt!
+      s = advance(s, p, now).session
+    }
+    return { found, minutes: (now - T0) / MIN }
+  }
+
+  it('desactivado, 25 min en pomodoros de 5 descansa siempre 1 minuto, también antes del último', () => {
+    expect(rests(short)).toEqual({ found: [1, 1, 1, 1], minutes: 29 })
+    expect(totalWithRests(short)).toBe(29)
+  })
+
+  it('activado, toca donde corresponde y el total anunciado coincide', () => {
+    const p = { ...short, longEvery: 4 }
+    expect(rests(p)).toEqual({ found: [1, 1, 1, 15], minutes: 43 })
+    expect(totalWithRests(p)).toBe(43)
+  })
+
+  it('se puede acortar una sola vez, y lo descansado cuenta', () => {
+    const p = { ...short, longEvery: 4 }
+    const s = { ...newSession(), phase: 'descanso' as const, pomodoros: 4, burnedMs: 20 * MIN, longRest: true, restEndsAt: T0 + 9 * MIN }
+    const cut = shortenRest(s, p)
+    expect(shortenRest(cut, p)).toBe(cut)
+    expect(advance(cut, p, T0).events).toEqual(['descansoListo'])
   })
 })

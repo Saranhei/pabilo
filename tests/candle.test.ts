@@ -45,3 +45,10 @@ describe('frases', () => {
     expect(seen.join()).not.toContain('{p}')
   })
 })
+
+it('una vela guardada en pleno descanso largo por una versión anterior se reconoce como tal', () => {
+  const plan = { totalMin: 25, focusMin: 5, restMin: 1, longRestMin: 15, longEvery: 4 }
+  const c = parseCandle({ plan, session: { phase: 'descanso', pomodoros: 4, burnedMs: 1_200_000, restEndsAt: 1_800_000_000_000 } })!
+  expect(c.session.longRest).toBe(true)
+  expect(parseCandle({ plan: { ...plan, longEvery: 0 } })!.plan.longEvery).toBe(0)
+})

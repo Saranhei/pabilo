@@ -223,6 +223,7 @@ export const App = () => {
           candle={current} settings={settings}
           onLight={() => { unlockAudio(); actions.light(current.id, Date.now()) }}
           onSnuff={() => { setLingerUntil(0); actions.snuff(current.id, Date.now()) }}
+          onShorten={() => actions.shortenRest(current.id)}
           onEdit={() => go({ view: 'taller', id: current.id })}
           onDelete={() => { actions.deleteCandle(current.id); go({ view: 'estante', id: null }) }}
           onShelf={() => go({ view: 'estante', id: null })}

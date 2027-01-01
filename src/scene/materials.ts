@@ -64,7 +64,8 @@ export const waxMaterial = (u: WaxUniforms) => {
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         float melt = waxMelt(vLocal);
         diffuseColor.rgb = waxColor(vLocal) * (1. - .22 * melt);
-        float spark = step(.985, hash(floor(vLocal * 62.))) * uGlitter;`)
+        vec3 cell = vLocal * 62.;
+        float spark = step(.98, hash(floor(cell))) * smoothstep(.5, .28, length(fract(cell) - .5)) * uGlitter;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .06, melt);
         roughnessFactor = mix(roughnessFactor, .2, spark);`)

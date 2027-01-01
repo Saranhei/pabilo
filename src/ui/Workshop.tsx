@@ -5,7 +5,7 @@ import {
   WAX_COLORS, WAX_STYLES, type BotanicalId, type JarId, type MoldId, type ScentId, type StickerId,
 } from '../domain/catalog'
 import { LIMITS, newId, type Candle } from '../domain/candle'
-import { burnedMs, duration, pomodorosTotal } from '../domain/session'
+import { burnedMs, duration, pomodorosTotal, totalWithRests } from '../domain/session'
 import { JAR_SHAPES } from '../scene/surface'
 import { stickerUrl } from '../scene/stickers'
 import { jarThumb, scentThumb, topperThumb } from '../scene/thumbs'
@@ -191,11 +191,17 @@ const PurposeTab = ({ candle, change, needsPurpose }: { candle: Candle; change: 
       <div className="atajos">
         {PRESETS.filter((m) => m >= minTotal).map((m) => <button key={m} type="button" className="texto" aria-pressed={m === plan.totalMin} onClick={() => set({ totalMin: m })}>{duration(m)}</button>)}
       </div>
-      <p className="ayuda">{pomodoros === 1 ? 'Es un solo pomodoro.' : `Son ${pomodoros} pomodoros.`} Los descansos no gastan la vela.</p>
+      <p className="ayuda">{pomodoros === 1 ? 'Es un solo pomodoro.' : `Son ${pomodoros} pomodoros. Con los descansos, ${duration(totalWithRests(plan))} de punta a punta.`}</p>
       <Stepper label="Cada pomodoro" value={plan.focusMin} step={5} min={LIMITS.focus[0]} max={LIMITS.focus[1]} show={duration} onChange={(focusMin) => set({ focusMin })} />
       <Stepper label="Descanso" value={plan.restMin} step={1} min={LIMITS.rest[0]} max={LIMITS.rest[1]} show={duration} onChange={(restMin) => set({ restMin })} />
-      <Stepper label="Descanso largo" value={plan.longRestMin} step={5} min={LIMITS.longRest[0]} max={LIMITS.longRest[1]} show={duration} onChange={(longRestMin) => set({ longRestMin })} />
-      <Stepper label="El largo toca cada" value={plan.longEvery} step={1} min={LIMITS.longEvery[0]} max={LIMITS.longEvery[1]} show={(n) => `${n} pomodoros`} onChange={(longEvery) => set({ longEvery })} />
+      <label className="tilde">
+        <input type="checkbox" checked={plan.longEvery > 0} onChange={(e) => set({ longEvery: e.target.checked ? 4 : 0 })} />
+        Sumar un descanso largo cada tanto
+      </label>
+      {plan.longEvery > 0 && <>
+        <Stepper label="Descanso largo" value={plan.longRestMin} step={5} min={LIMITS.longRest[0]} max={LIMITS.longRest[1]} show={duration} onChange={(longRestMin) => set({ longRestMin })} />
+        <Stepper label="Toca cada" value={plan.longEvery} step={1} min={LIMITS.longEvery[0]} max={LIMITS.longEvery[1]} show={(n) => `${n} pomodoros`} onChange={(longEvery) => set({ longEvery })} />
+      </>}
       <p className="ayuda">Cuando termina un pomodoro la mecha se apaga sola, y no vuelve a prender hasta que pase el descanso.</p>
     </>
   )

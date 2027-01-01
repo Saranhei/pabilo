@@ -13,6 +13,7 @@ type Props = {
   settings: Settings
   onLight: () => void
   onSnuff: () => void
+  onShorten: () => void
   onEdit: () => void
   onDelete: () => void
   onShelf: () => void
@@ -38,7 +39,7 @@ const phraseFor = (c: Candle, settings: Settings, now: number) => {
 
 const hour = (t: number) => new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(t)
 
-export const Burning = ({ candle, settings, onLight, onSnuff, onEdit, onDelete, onShelf, onNew }: Props) => {
+export const Burning = ({ candle, settings, onLight, onSnuff, onShorten, onEdit, onDelete, onShelf, onNew }: Props) => {
   const now = useNow(250)
   const [asking, setAsking] = useState(false)
   const { session: s, plan } = candle
@@ -66,13 +67,14 @@ export const Burning = ({ candle, settings, onLight, onSnuff, onEdit, onDelete, 
             <Matches total={total} done={s.pomodoros} burning={s.phase === 'encendida'} />
             <p className="estado">
               {s.phase === 'descanso'
-                ? `Toca descansar. Podés volver a encenderla a las ${hour(s.restEndsAt!)}.`
+                ? `${s.longRest ? `Descanso largo, de ${duration(plan.longRestMin)}.` : 'Toca descansar.'} Podés volver a encenderla a las ${hour(s.restEndsAt!)}.`
                 : `Le ${Math.ceil(left / 60_000) === 1 ? 'queda' : 'quedan'} ${duration(Math.ceil(left / 60_000))} de cera.`}
             </p>
             <div className="acciones">
               {s.phase === 'encendida'
                 ? <button type="button" className="principal" onClick={onSnuff}>Apagar un rato</button>
                 : <button type="button" className="principal" onClick={onLight} disabled={s.phase === 'descanso' || currentPomodoroMs(s, plan) === 0}>{s.partialMs > 0 ? 'Volver a encender' : 'Encender'}</button>}
+              {s.phase === 'descanso' && s.longRest && <button type="button" className="texto" onClick={onShorten}>Que sea de {duration(plan.restMin)}</button>}
               {s.phase === 'apagada' && <button type="button" className="texto" onClick={onEdit}>Retocar</button>}
               {s.phase === 'apagada' && <button type="button" className="texto" onClick={() => setAsking(true)}>Tirar</button>}
             </div>

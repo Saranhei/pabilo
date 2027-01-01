@@ -22,7 +22,8 @@
 ## Descansar
 - Al terminar el pomodoro suena «pim, pim, pum», la llama se va apagando de a poco y la app propone algo para hacer lejos de la pantalla.
 - **No se puede encender hasta que pase el descanso.** Dice a qué hora vuelve a prender.
-- Cada vela tiene sus tiempos: pomodoro (5 a 120 min), descanso (1 a 60), descanso largo y cada cuántos pomodoros toca.
+- Cada vela tiene sus tiempos: pomodoro (5 a 120 min), descanso (1 a 60) y, si lo activás, un descanso largo cada tantos pomodoros. Viene desactivado.
+- En el descanso largo la pantalla lo dice, y un botón permite cambiarlo por el común. Lo ya descansado cuenta.
 - La música y los sonidos siguen durante el descanso, y hasta 10 minutos después si no volvés a encender. Se cortan con **Apagar un rato**.
 - Cuando termina el descanso suena otra campanita. Encender de nuevo es decisión tuya; no arranca sola.
 

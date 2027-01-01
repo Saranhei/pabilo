@@ -11,7 +11,7 @@ export type Plan = {
   focusMin: number
   restMin: number
   longRestMin: number
-  longEvery: number // cada cuántos pomodoros toca el descanso largo
+  longEvery: number // cada cuántos pomodoros toca el descanso largo; 0 = nunca
 }
 
 export type Session = {
@@ -21,13 +21,14 @@ export type Session = {
   pomodoros: number
   litAt: number | null
   restEndsAt: number | null
+  longRest: boolean // el descanso actual es el largo
   doneAt: number | null
 }
 
 export type SessionEvent = 'pomodoro' | 'descansoListo' | 'terminada'
 
 export const newSession = (): Session => ({
-  phase: 'apagada', burnedMs: 0, partialMs: 0, pomodoros: 0, litAt: null, restEndsAt: null, doneAt: null,
+  phase: 'apagada', burnedMs: 0, partialMs: 0, pomodoros: 0, litAt: null, restEndsAt: null, longRest: false, doneAt: null,
 })
 
 export const totalMs = (p: Plan) => p.totalMin * MIN
@@ -67,7 +68,21 @@ export const snuff = (s: Session, p: Plan, now: number): Session =>
     ? { ...s, phase: 'apagada', partialMs: pomodoroElapsed(s, p, now), litAt: null }
     : s
 
-const isLongRest = (pomodoros: number, p: Plan) => p.longEvery > 0 && pomodoros % p.longEvery === 0
+export const isLongRest = (pomodoros: number, p: Plan) => p.longEvery > 0 && pomodoros % p.longEvery === 0
+
+/** Cambia el descanso largo por el común. Lo que ya descansaste cuenta. */
+export const shortenRest = (s: Session, p: Plan): Session =>
+  s.phase === 'descanso' && s.longRest && s.restEndsAt !== null
+    ? { ...s, longRest: false, restEndsAt: s.restEndsAt - Math.max(0, p.longRestMin - p.restMin) * MIN }
+    : s
+
+/** Minutos de punta a punta, con los descansos del medio, para una vela nueva con este plan. */
+export const totalWithRests = (p: Plan) => {
+  const pomodoros = Math.ceil(p.totalMin / p.focusMin)
+  let min = p.totalMin
+  for (let i = 1; i < pomodoros; i++) min += isLongRest(i, p) ? p.longRestMin : p.restMin
+  return min
+}
 
 /** Avanza el estado hasta `now` y cuenta qué pasó en el medio. */
 export const advance = (s: Session, p: Plan, now: number): { session: Session; events: SessionEvent[] } => {
@@ -85,15 +100,15 @@ export const advance = (s: Session, p: Plan, now: number): { session: Session; e
         next = { ...closed, phase: 'terminada', doneAt: endsAt }
         events.push('terminada')
       } else {
-        const rest = (isLongRest(pomodoros, p) ? p.longRestMin : p.restMin) * MIN
-        next = { ...closed, phase: 'descanso', restEndsAt: endsAt + rest }
+        const longRest = isLongRest(pomodoros, p)
+        next = { ...closed, phase: 'descanso', longRest, restEndsAt: endsAt + (longRest ? p.longRestMin : p.restMin) * MIN }
         events.push('pomodoro')
       }
     }
   }
 
   if (next.phase === 'descanso' && next.restEndsAt !== null && now >= next.restEndsAt) {
-    next = { ...next, phase: 'apagada', restEndsAt: null }
+    next = { ...next, phase: 'apagada', restEndsAt: null, longRest: false }
     events.push('descansoListo')
   }
   return { session: next, events }
