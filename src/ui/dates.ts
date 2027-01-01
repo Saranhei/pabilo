@@ -12,3 +12,16 @@ export const story = (c: Candle, now: number): [string, string] => {
   const left = duration(Math.ceil(plan.totalMin - burnedMs(s, plan, now) / 60_000))
   return [made, s.phase === 'encendida' ? `Encendida ahora, quedan ${left}` : `Le quedan ${left} de cera`]
 }
+
+const SHORT = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'numeric', year: '2-digit' })
+
+/** Lo mismo, en versión cortita, para la nubecita de pensamiento. */
+export const thought = (c: Candle, now: number): string[] => {
+  const { session: s, plan } = c
+  const made = `Creada ${SHORT.format(c.createdAt)}`
+  const lines = s.phase === 'terminada'
+    ? [made, `Terminada ${SHORT.format(s.doneAt!)}`, duration(plan.totalMin)]
+    : [made, `Quedan ${duration(Math.ceil(plan.totalMin - burnedMs(s, plan, now) / 60_000))}`]
+  // Sin etiqueta, la vela no dice para qué es: lo piensa.
+  return c.label.design === 'ninguna' ? [c.purpose, ...lines] : lines
+}

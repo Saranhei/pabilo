@@ -3,7 +3,7 @@ import type { Candle } from '../domain/candle'
 import { burnedMs, duration, progress } from '../domain/session'
 import { candleThumb } from '../scene/thumbs'
 import { Bubble, Thumb } from './bits'
-import { story } from './dates'
+import { story, thought } from './dates'
 import { usePromise } from './hooks'
 
 type Props = { candles: Candle[]; covered: boolean; onOpen: (id: string) => void; onNew: () => void; onSalita: () => void }
@@ -18,7 +18,7 @@ const Item = ({ candle, onOpen }: { candle: Candle; onOpen: (id: string) => void
       <button type="button" data-vela={candle.id} aria-label={`${candle.purpose}. ${lines.join('. ')}`} onClick={() => onOpen(candle.id)}>
         <Thumb src={src} />
       </button>
-      <Bubble lines={candle.label.design === 'ninguna' ? [candle.purpose, ...lines] : lines} />
+      <Bubble lines={thought(candle, Date.now())} />
     </li>
   )
 }

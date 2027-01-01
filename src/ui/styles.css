@@ -176,22 +176,26 @@ legend, .campo, .hoja h3 { font-size: 1.05rem; margin-bottom: 0.45rem; padding: 
 .titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.6rem; margin-top: 1.6rem; }
 .titulo h2 { margin: 0; }
 
-/* ---------- Globito de pensamiento ---------- */
+/* ---------- Nubecita de pensamiento ---------- */
 .globo {
-  position: absolute; z-index: 2; left: 50%; bottom: calc(100% - 42px); translate: -50% 0; width: max-content; max-width: 19rem;
-  padding: 0.7rem 1.15rem; background: var(--papel); color: var(--tinta); border-radius: 46% 54% 50% 50% / 58% 52% 48% 42%;
-  font-size: 0.92rem; line-height: 1.3; text-align: center; pointer-events: none; filter: drop-shadow(0 4px 9px #0007);
+  --nube: #fbf5eabf;
+  position: absolute; z-index: 2; left: 50%; bottom: calc(100% + 2px); translate: -50% 0; width: max-content; max-width: 17rem; min-width: 11rem;
+  padding: 1.6rem 2.6rem 1.5rem; color: var(--tinta); font-size: 0.92rem; line-height: 1.3; text-align: center; text-wrap: balance; pointer-events: none;
+  animation: flotar 3.6s ease-in-out infinite alternate;
 }
+.globo svg { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: visible; fill: var(--nube); filter: drop-shadow(0 3px 10px #0005); }
 .globo > span { display: block; }
-.globo > span:nth-last-of-type(-n + 2) { white-space: nowrap; }
-.globo i { position: absolute; background: var(--papel); border-radius: 50%; }
-.globo i:nth-last-child(2) { width: 14px; height: 12px; left: 46%; bottom: -15px; }
-.globo i:last-child { width: 8px; height: 7px; left: 50%; bottom: -26px; }
-.tablas .globo { opacity: 0; scale: 0.9; transform-origin: 50% 120%; transition: opacity 0.16s, scale 0.16s; }
+.globo i { position: absolute; background: var(--nube); border-radius: 50%; }
+.globo i:nth-of-type(1) { width: 17px; height: 14px; left: 47%; bottom: -17px; }
+.globo i:nth-of-type(2) { width: 10px; height: 9px; left: 50.5%; bottom: -30px; }
+.globo i:nth-of-type(3) { width: 6px; height: 5px; left: 49.5%; bottom: -40px; }
+@keyframes flotar { from { transform: translateY(1.5px); } to { transform: translateY(-2.5px); } }
+/* Acá pasa por encima de los títulos: un poco menos transparente, para que no se mezclen las letras. */
+.tablas .globo { --nube: #fbf5eadb; opacity: 0; scale: 0.9; transform-origin: 50% 120%; transition: opacity 0.16s, scale 0.16s; }
 .tablas button:focus-visible + .globo { opacity: 1; scale: 1; }
 @media (hover: hover) { .tablas li:hover .globo { opacity: 1; scale: 1; } }
 .globo-suelto { position: absolute; width: 0; height: 0; }
-.globo-suelto .globo { bottom: 24px; }
+.globo-suelto .globo { bottom: 50px; }
 
 /* ---------- Vela ampliada, delante del estante ---------- */
 .estante { transition: filter 0.25s; }

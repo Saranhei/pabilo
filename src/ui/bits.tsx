@@ -100,7 +100,24 @@ export const DialIcon = () => (
   <svg className="dibujo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M17.5 7H21M3 17h3.5M12 17h9" /><circle cx="14.8" cy="7" r="2.7" /><circle cx="9.2" cy="17" r="2.7" /></svg>
 )
 
-/** Globito de pensamiento. */
+/** Contorno de nube: arcos de distinto tamaño alrededor de un óvalo. Es un solo trazo, así la transparencia queda pareja. */
+const CLOUD = (() => {
+  const stops = [0, 0.42, 0.95, 1.5, 2.02, 2.5, 2.9, 3.36, 3.84, 4.34, 4.9, 5.42, 5.88]
+  const at = (a: number) => [100 + Math.cos(a) * 82, 50 + Math.sin(a) * 36]
+  const [x0, y0] = at(stops[0])
+  return stops.reduce((d, a, i) => {
+    const [x1, y1] = at(a)
+    const [x2, y2] = at(stops[(i + 1) % stops.length])
+    const r = Math.hypot(x2 - x1, y2 - y1) * 0.56
+    return `${d}A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`
+  }, `M${x0.toFixed(1)} ${y0.toFixed(1)}`) + 'Z'
+})()
+
+/** Nubecita de pensamiento. */
 export const Bubble = ({ lines }: { lines: string[] }) => (
-  <span className="globo" aria-hidden="true">{lines.map((l) => <span key={l}>{l}</span>)}<i /><i /></span>
+  <span className="globo" aria-hidden="true">
+    <svg viewBox="0 0 200 100" preserveAspectRatio="none"><path d={CLOUD} /></svg>
+    {lines.map((l, i) => <span key={i}>{l}</span>)}
+    <i /><i /><i />
+  </span>
 )

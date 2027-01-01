@@ -33,7 +33,7 @@
 - Los descansos no cuentan para el tiempo total.
 
 ## Mirar las velas (Estante)
-- Al pasar el mouse, un globito dice cuándo se creó y cuándo se terminó, o cuánta cera le queda. En el celular, esos datos están en la vela ampliada.
+- Al pasar el mouse, una nubecita dice cuándo se creó, cuándo se terminó y cuánto duró, o cuánta cera le queda. En el celular, esos datos están en la vela ampliada.
 - Al tocar una, se agranda delante del estante. Gira en 3D y se cierra tocando afuera, con **Cerrar** o con Escape.
 - **Verla llena** la muestra como cuando la armaste. Es solo para mirar: no cambia la cera ni el tiempo.
 
