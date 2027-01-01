@@ -41,6 +41,9 @@
 Otra habitación, con una mesita donde arden juntas las velas terminadas. Sirve para quedarse un rato: no corre ningún reloj y no cambia nada guardado.
 - La mesita crece con la cantidad de velas. Entran 12 (7 en el celular parado); si hay más, **Traer otras velas** las va cambiando.
 - Al pasar el mouse o tocar una, aparece su globito. Arrastrar gira la mesa.
+- **La ventana cambia.** Cada visita trae otra luna: fase, tamaño, lugar y color al azar. Cada tanto pasa algo: lluvia, lluvia de estrellas, aurora boreal, linternas flotantes o luciérnagas (algunas se meten en la salita). Lo primero llega a los pocos segundos; después hay ratos de calma.
+- Para ver algo sin esperar: `#/salita/lluvia`, `#/salita/estrellas`, `#/salita/aurora`, `#/salita/linternas` o `#/salita/luciernagas` al final de la dirección.
+- Con «reducir movimiento» activado en el dispositivo, solo aparece la aurora, quieta.
 
 ## Casos raros
 | Qué pasa | Qué hace la app |

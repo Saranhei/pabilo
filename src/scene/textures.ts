@@ -23,6 +23,12 @@ export const woodCanvas = (w = 1024, h = 1024, planks = 5, base = [104, 74, 54])
       ctx.lineWidth = 0.6 + rnd() * 2
       ctx.stroke()
     }
+    // Poros: rayitas cortas a favor de la veta. Son lo que hace que parezca madera y no pintura.
+    for (let i = 0; i < 1100; i++) {
+      const y = (p + rnd()) * ph
+      ctx.fillStyle = rnd() > 0.3 ? `rgba(18,6,2,${0.12 + rnd() * 0.3})` : `rgba(236,180,128,${0.05 + rnd() * 0.12})`
+      ctx.fillRect(rnd() * w, y, 5 + rnd() * 34, 0.7 + rnd() * 1.1)
+    }
     ctx.fillStyle = 'rgba(12,4,2,.75)'
     ctx.fillRect(0, p * ph, w, 3)
   }

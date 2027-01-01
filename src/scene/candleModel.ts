@@ -289,7 +289,7 @@ export class CandleModel {
     return innerRadius(this.shape, this.level)
   }
   flamePosition(out: THREE.Vector3) {
-    return this.flame.getWorldPosition(out).setY(this.surface.getWorldPosition(new THREE.Vector3()).y + 0.3)
+    return this.flame.getWorldPosition(out).setY(this.surface.getWorldPosition(new THREE.Vector3()).y + 0.3 * this.group.scale.y)
   }
 
   /** Al cambiar de vela, la llama aparece ya prendida o apagada, sin transición. */

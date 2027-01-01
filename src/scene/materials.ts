@@ -7,6 +7,31 @@ float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
   return mix(mix(mix(hash(i), hash(i+vec3(1,0,0)), f.x), mix(hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)), f.x), f.y),
              mix(mix(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), f.x), mix(hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)), f.x), f.y), f.z); }
 `
+/** Relieve hecho con ruido: inclina la luz según la pendiente, sin sumar triángulos. */
+const BUMP = /* glsl */ `
+vec3 bumped(vec3 n, float h, float k){
+  vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);
+  vec3 r1 = cross(sy, n), r2 = cross(n, sx);
+  float det = dot(sx, r1);
+  return normalize(abs(det) * n + k * sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+}
+float grain(vec3 p){ return noise(p) * .6 + noise(p * 2.3 + 5.) * .4; }
+`
+
+/** Suma textura a un material: cuánto relieve tiene, y cuánto cambia el tono de un punto a otro. */
+const addGrain = (s: THREE.WebGLProgramParametersWithUniforms, scale: string, relief: number, tone: number) => {
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vGrain;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = position;')
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', `#include <common>\nvarying vec3 vGrain;\n${NOISE}${BUMP}`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      float gr = grain(vGrain * ${scale});
+      normal = bumped(normal, gr, ${relief.toFixed(4)});`)
+    .replace('#include <roughnessmap_fragment>', `diffuseColor.rgb *= ${(1 - tone / 2).toFixed(3)} + grain(vGrain * ${scale} * .6) * ${tone.toFixed(3)};
+      #include <roughnessmap_fragment>`)
+}
+
 const STYLE_INDEX: Record<WaxStyle, number> = { lisa: 0, degrade: 1, capas: 2, marmolada: 3 }
 
 export type WaxUniforms = {
@@ -48,6 +73,7 @@ export const waxMaterial = (u: WaxUniforms) => {
         uniform vec3 uA, uB, uFlame;
         uniform float uStyle, uGlitter, uBase, uFill, uLevel, uGlow, uPool;
         ${NOISE}
+        ${BUMP}
         vec3 waxColor(vec3 p){
           float h = clamp((p.y - uBase) / (uFill - uBase), 0., 1.);
           float w = noise(p * 2.3) - .5;
@@ -69,6 +95,8 @@ export const waxMaterial = (u: WaxUniforms) => {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .06, melt);
         roughnessFactor = mix(roughnessFactor, .2, spark);`)
+      .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+        normal = bumped(normal, grain(vLocal * vec3(9., 15., 9.)) + noise(vLocal * 46.) * .22, .0045 * (1. - melt));`)
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
         float dF = distance(vLocal, uFlame);
         vec3 warm = mix(diffuseColor.rgb, vec3(1., .5, .16), .35);
@@ -90,7 +118,7 @@ export const glassMaterial = (tint: THREE.ColorRepresentation, clear: boolean, s
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
       float facing = abs(dot(normalize(vViewPosition), normal));
       float rim = pow(1. - facing, 2.6);
-      float shine = clamp(max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) - .25, 0., 1.);
+      float shine = clamp(min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b)) - .2, 0., 1.);
       diffuseColor.a = clamp(opacity + rim * ${edge.toFixed(2)} + shine * .55, 0., .93);
       #include <opaque_fragment>`)
   }
@@ -134,6 +162,7 @@ export const moldMaterial = (color = '#ffffff') => {
     vertexColors: true, color, roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide,
   })
   m.onBeforeCompile = (s) => {
+    addGrain(s, '26.', 0.0035, 0.16)
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>',
       'diffuseColor.rgb = mix(vColor.rgb, diffuseColor.rgb, step(.995, min(vColor.r, min(vColor.g, vColor.b))));')
       .replace('#include <common>', '#include <common>\nuniform float uMoldGlow;')
@@ -144,5 +173,10 @@ export const moldMaterial = (color = '#ffffff') => {
   return m
 }
 
-export const driedMaterial = () =>
-  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide })
+/** Flores y frutas secas: arrugadas y con el color disparejo. */
+export const driedMaterial = () => {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide })
+  m.onBeforeCompile = (s) => addGrain(s, 'vec3(44., 30., 44.)', 0.006, 0.55)
+  m.customProgramCacheKey = () => 'seco'
+  return m
+}

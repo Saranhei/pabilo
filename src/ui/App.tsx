@@ -158,7 +158,7 @@ export const App = () => {
     if (editing) return { ...NO_INSET, top: wide ? 70 : 34, bottom: 66 }
     const w = innerWidth
     const h = innerHeight
-    if (inSalita) return { ...NO_INSET, top: wide ? 110 : 54, bottom: 90 }
+    if (inSalita) return { ...NO_INSET, top: 54, bottom: 84 }
     if (openId) return { ...NO_INSET, top: 46, bottom: h < 500 ? 120 : 176 }
     return wide ? { left: w * 0.46, right: w * 0.04, top: 40, bottom: 30 } : { ...NO_INSET, top: Math.min(150, h * 0.17), bottom: Math.min(h * 0.43, 350) }
     // `now` no hace falta: se recalcula al girar el dispositivo o cambiar de pantalla.
@@ -187,7 +187,7 @@ export const App = () => {
           ? <p className="sin-3d">Este navegador no puede mostrar 3D. Probá con Safari, Chrome o Firefox actualizados. El reloj funciona igual.</p>
           : ready && (
             <StageView
-              candle={shown} mode={inSalita ? 'salita' : open ? 'vitrina' : 'mesa'} guests={guests} progress={shownProgress} lit={shownLit} gentle={shown?.session.phase === 'descanso' || shown?.session.phase === 'terminada'}
+              candle={shown} mode={inSalita ? 'salita' : open ? 'vitrina' : 'mesa'} guests={guests} sky={route.view === 'salita' ? route.sky : null} progress={shownProgress} lit={shownLit} gentle={shown?.session.phase === 'descanso' || shown?.session.phase === 'terminada'}
               editing={editing} selected={selected} inset={inset} events={events} label={shown ? `Vela en 3D: ${shown.purpose || 'sin propósito todavía'}` : 'Vela'}
               onStage={(s) => void (stage.current = s)} onError={() => setBroken(true)}
             />
@@ -233,7 +233,7 @@ export const App = () => {
       {route.view === 'estante' && ready && (
         <Shelf
           candles={candles} covered={open !== undefined} onOpen={(id) => go({ view: 'estante', id })}
-          onNew={() => go({ view: 'taller', id: null })} onSalita={() => { unlockAudio(); go({ view: 'salita' }) }}
+          onNew={() => go({ view: 'taller', id: null })} onSalita={() => { unlockAudio(); go({ view: 'salita', sky: null }) }}
         />
       )}
       {open && (

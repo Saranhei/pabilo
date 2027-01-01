@@ -1,8 +1,10 @@
 /** La escena principal: mesa, luces, cámara y manos. Una sola para toda la app. */
 import * as THREE from 'three'
 import type { Candle } from '../domain/candle'
+import type { SkyEvent } from '../domain/sky'
 import { CandleModel } from './candleModel'
 import { roomReflections } from './environment'
+import { plasterCanvas } from './roomTextures'
 import { Salita } from './salita'
 import { softDot, texture, wallCanvas, woodCanvas } from './textures'
 
@@ -11,6 +13,8 @@ export type StageMode = 'mesa' | 'vitrina' | 'salita'
 
 export type StageProps = {
   mode: StageMode
+  /** Algo fijo en el cielo de la salita, para mirarlo sin esperar al azar. */
+  sky: SkyEvent | null
   /** Velas de la salita. */
   guests: Candle[]
   candle: Candle | null
@@ -34,6 +38,7 @@ export type StageEvents = {
 }
 
 const PITCH = { min: 0.04, max: 1.35, start: 0.36 }
+const AURORA = new THREE.Color('#7dffc0')
 const ZOOM = { min: 0.5, max: 1.5 }
 type Drag = { kind: 'spin' } | { kind: 'topper' | 'sticker'; id: string; dx: number; dy: number }
 type Puff = { sprite: THREE.Sprite; age: number; life: number; vx: number; seed: number; size: number; strength: number }
@@ -49,7 +54,7 @@ export class Stage {
   private clock = new THREE.Timer()
   private time = 0
   private props: StageProps = {
-    mode: 'mesa', guests: [],
+    mode: 'mesa', guests: [], sky: null,
     candle: null, progress: 0, lit: false, gentle: false, editing: false, selected: null, inset: { left: 0, right: 0, top: 0, bottom: 0 },
   }
   private yaw = -0.25
@@ -126,13 +131,16 @@ export class Stage {
 
   private buildRoom() {
     const wood = texture(woodCanvas())
-    const table = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 14), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.62 }))
+    const table = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 14), new THREE.MeshStandardMaterial({ map: wood, bumpMap: wood, bumpScale: 2.2, roughness: 0.6 }))
     wood.repeat.set(1.7, 1.9)
     wood.wrapT = THREE.RepeatWrapping
     wood.wrapS = THREE.RepeatWrapping
     table.position.set(0, -0.2, 4.2)
     table.receiveShadow = true
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ map: texture(wallCanvas()), roughness: 0.95 }))
+    const plaster = texture(plasterCanvas())
+    plaster.wrapS = plaster.wrapT = THREE.RepeatWrapping
+    plaster.repeat.set(4, 2.7)
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ map: texture(wallCanvas()), bumpMap: plaster, bumpScale: 1, roughness: 0.92 }))
     wall.position.set(0, 4, -2.7)
     this.room.add(table, wall)
     this.scene.add(this.room)
@@ -141,8 +149,9 @@ export class Stage {
   set(props: StageProps) {
     const moved = props.mode !== this.props.mode
     const fresh = moved || props.candle?.id !== this.props.candle?.id
+    const { sky } = this.props
     this.props = props
-    if (moved) this.enter(props.mode)
+    if (moved || props.sky !== sky) this.enter(props.mode)
     if (this.salita && props.mode === 'salita') this.salita.set(props.guests, this.time)
     this.model.group.visible = props.candle !== null && props.mode !== 'salita'
     if (fresh || props.mode !== 'vitrina') this.shownProgress = props.progress
@@ -166,6 +175,7 @@ export class Stage {
         this.salita = new Salita(this.dot, () => (this.changed = true))
         this.scene.add(this.salita.group)
       }
+      this.salita.begin(this.time, this.props.sky)
     } else this.salita?.leave()
     if (this.salita) this.salita.group.visible = mode === 'salita'
     this.room.visible = mode === 'mesa'
@@ -176,7 +186,7 @@ export class Stage {
   }
 
   private get startPitch() {
-    return { mesa: PITCH.start, vitrina: 0.26, salita: 0.42 }[this.props.mode]
+    return { mesa: PITCH.start, vitrina: 0.26, salita: 0.36 }[this.props.mode]
   }
 
   /** Dibuja durante un rato; después se duerme hasta que algo cambie, para cuidar la batería. */
@@ -221,14 +231,14 @@ export class Stage {
     const party = this.props.mode === 'salita' ? this.salita : null
     const r = party?.radius ?? 0
     // La mesita se ve más alta cuanto más de arriba se la mira.
-    const tall = party ? 2.3 + 2 * r * Math.sin(this.pitch) : this.model.shape.height
+    const tall = party ? party.viewHeight + 2 * r * Math.sin(this.pitch) : this.model.shape.height
     const wide = party ? 2 * r + 0.3 : this.model.shape.kind === 'taza' ? 3.3 : 2.7
     const tan = Math.tan((this.camera.fov * Math.PI) / 360)
     // La vela tiene que entrar en el rectángulo libre, a lo alto y a lo ancho.
     const byHeight = ((tall + 1.15) * h) / freeH / (2 * tan)
     const byWidth = (wide * h) / freeW / (2 * tan)
     const d = Math.max(byHeight, byWidth) * this.zoom + 0.9 + r * 0.55
-    const center = party ? 0.85 : tall * 0.5 + 0.16
+    const center = party ? party.viewCenter : tall * 0.5 + 0.16
     this.camera.position.set(0, center + Math.sin(this.pitch) * d, Math.cos(this.pitch) * d)
     this.camera.lookAt(0, center, 0)
     this.camera.aspect = w / h
@@ -270,6 +280,7 @@ export class Stage {
     const life = this.model.animate(this.time, dt, this.props.lit, this.camera, this.calm.matches, this.props.gentle ? 7 : 0.8)
     // Con la vela encendida baja la luz del cuarto.
     this.fitShadows(0)
+    this.key.color.set('#ffdcb0')
     this.key.intensity = 1.5 - 1.0 * life
     this.scene.environmentIntensity = 0.5 - 0.22 * life
     this.model.flamePosition(this.halo.position)
@@ -286,11 +297,14 @@ export class Stage {
     this.placeCamera()
     const light = party.animate(this.time, dt, this.yaw, this.camera, this.calm.matches)
     this.fitShadows(party.radius)
-    this.key.intensity = 0.95 - 0.45 * light
-    this.scene.environmentIntensity = 0.34 - 0.08 * light
+    this.key.intensity = 1.05 - 0.3 * light
+    this.scene.environmentIntensity = 0.4 - 0.06 * light
+    // La aurora también tiñe la habitación.
+    this.key.color.set('#ffdcb0').lerp(AURORA, party.aurora * 0.5)
     // Una sola luz por todas las llamas: con una por vela, los celulares no llegan.
     const flicker = this.calm.matches ? 1 : 0.95 + 0.05 * Math.sin(this.time * 7.1) * Math.sin(this.time * 3.3)
-    this.model.light.position.set(0, 2.6 + party.radius * 0.18, party.radius * 0.25)
+    // Adelante y no muy arriba, para que alumbre las etiquetas.
+    this.model.light.position.set(0, 1.9, party.radius * 0.72)
     this.model.light.intensity = light * flicker * (7 + party.radius * 2.6)
     this.halo.material.opacity = 0
     this.renderer.render(this.scene, this.camera)

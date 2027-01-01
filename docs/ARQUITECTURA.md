@@ -42,6 +42,10 @@ flowchart LR
 | `vitrina` | Vela ampliada | La misma vela con fondo transparente, para que se vea el estante borroso atrás |
 | `salita` | La salita | `scene/salita.ts`: muchas velas, otra habitación. Aparecen de a una y comparten una sola luz, porque una luz por vela traba los celulares |
 
+**La ventana** se dibuja en dos partes. `scene/landscape.ts` pinta una sola vez el paisaje (montañas, pinos, pasto) en un canvas con el cielo y el lago transparentes. `scene/night.ts` es un shader que dibuja detrás lo que se mueve: estrellas, luna, nubes y sorpresas; el lago repite el mismo cielo, espejado. Qué pasa y cuándo lo decide `domain/sky.ts`, sin nada de dibujo, y por eso tiene pruebas. Para sumar una sorpresa: nombre y duración en `sky.ts`, y su dibujo y `UNIFORM` en `night.ts`.
+
+**Las texturas** se pintan en canvas (`textures.ts`, `roomTextures.ts`) y la misma imagen sirve de color y de relieve. La cera, los moldes y las flores usan ruido calculado en la placa de video (`addGrain` en `materials.ts`), porque no tienen coordenadas para pegarles una imagen.
+
 Es siempre el mismo lienzo: los navegadores de celular permiten muy pocos lienzos 3D a la vez.
 
 ## La fase de una vela

@@ -1,3 +1,4 @@
+import { SKY_EVENTS, type SkyEvent } from '../domain/sky'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 /** Mismo corte que en styles.css: panel al costado o panel abajo. */
@@ -35,14 +36,14 @@ export const usePromise = <T>(make: () => Promise<T>, key: string) => {
 }
 
 // ---------- Pantallas: viven en la dirección (#/estante), así el botón «atrás» funciona ----------
-export type Route = { view: 'taller'; id: string | null } | { view: 'vela'; id: string } | { view: 'estante'; id: string | null } | { view: 'salita' }
+export type Route = { view: 'taller'; id: string | null } | { view: 'vela'; id: string } | { view: 'estante'; id: string | null } | { view: 'salita'; sky: SkyEvent | null }
 
 const parse = (hash: string): Route | null => {
   const [view, id] = hash.replace(/^#\/?/, '').split('/')
   if (view === 'taller') return { view, id: id ?? null }
   if (view === 'vela' && id) return { view, id }
   if (view === 'estante') return { view, id: id ?? null }
-  if (view === 'salita') return { view }
+  if (view === 'salita') return { view, sky: SKY_EVENTS.find((e) => e === id) ?? null }
   return null
 }
 export const go = (r: Route) => {
