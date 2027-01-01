@@ -1,0 +1,58 @@
+# Arquitectura
+
+React y TypeScript para la interfaz, Three.js para el 3D, Vite para armarla. No hay servidor: son archivos estáticos.
+
+```mermaid
+flowchart LR
+  UI[ui: pantallas] --> Store[data/store]
+  Store --> Dom[domain: vela, reloj, frases]
+  Store --> LS[(localStorage)]
+  UI --> Stage[scene/stage]
+  Stage --> Model[scene/candleModel]
+  Model --> Piezas[surface, toppers, paper, stickers]
+  UI --> Player[audio/player]
+  Player --> W[audio/worker: synth]
+```
+
+| Carpeta | Qué hay |
+|---|---|
+| `src/domain/` | Reglas puras, sin pantalla: `session` (reloj), `candle` (modelo y validación), `catalog` (todas las opciones), `phrases` |
+| `src/data/` | `store`: velas y ajustes, guardado |
+| `src/scene/` | 3D. `stage` es la escena y los gestos; `candleModel` arma una vela; `thumbs` saca las fotos del catálogo y del estante |
+| `src/audio/` | `synth` fabrica los sonidos, `player` los mezcla |
+| `src/ui/` | Pantallas y estilos |
+
+## Decisiones
+
+- **El reloj no cuenta, compara horas.** La sesión guarda *cuándo* se encendió. `advance(sesión, plan, ahora)` calcula en qué estado debería estar. Por eso sobrevive a pestañas dormidas, recargas y cierres, y se prueba sin esperar.
+- **El descanso obligatorio vive en el dominio.** `light()` no hace nada si la fase no es `apagada`. El botón deshabilitado es solo la cara visible de esa regla.
+- **Un frasco son dos funciones**: radio según la altura y sección según el ángulo (`scene/surface.ts`). Cera, etiqueta y stickers usan las mismas, así que calzan en cualquier frasco sin ajustes a mano.
+- **Todo está dibujado con código.** Moldes y flores son geometría; papeles y madera, canvas; stickers, SVG. No se descargan modelos ni fotos de nadie.
+- **Los sonidos se calculan** en un hilo aparte la primera vez que se usan. Son originales, así que no hay derechos de terceros.
+- **Vidrio sin refracción.** Es transparente con bordes más opacos. La refracción real se ve un poco mejor, pero traba los celulares.
+- **Batería.** Con la vela apagada y quieta no se dibuja nada; encendida, a 30 cuadros por segundo y sin recalcular sombras.
+
+## La fase de una vela
+
+```mermaid
+stateDiagram-v2
+  apagada --> encendida: Encender
+  encendida --> apagada: Apagar un rato
+  encendida --> descanso: termina el pomodoro
+  descanso --> apagada: pasa el tiempo de descanso
+  encendida --> terminada: se cumple el tiempo total
+```
+
+## Para sumar cosas
+
+| Qué | Dónde |
+|---|---|
+| Frasco | Nombre en `JARS` (`catalog.ts`) y perfil en `JAR_SHAPES` (`surface.ts`): puntos `[radio, altura]` de abajo hacia arriba |
+| Molde o flor | Nombre en `MOLDS` o `BOTANICALS` y su función en `toppers.ts`. En los moldes, lo blanco toma el color elegido |
+| Sticker | Nombre en `STICKERS` y su SVG en `stickers.ts`, en un cuadro de 128 × 128 |
+| Etiqueta | Nombre en `LABELS` y su dibujo en `DESIGNS` (`paper.ts`) |
+| Esencia o color | `SCENTS`, `WAX_COLORS`, `LABEL_COLORS` |
+| Frase | `phrases.ts`. `{p}` se reemplaza por el propósito. La cantidad no puede ser múltiplo de 7 (hay una prueba que lo controla) |
+| Sonido | `TRACKS` (`store.ts`), nombre en `player.ts` y receta en `synth.ts` |
+
+TypeScript avisa si falta alguna de las partes. No borres valores de esas listas: las velas guardadas que los usan pasarían al valor por defecto, o perderían ese adorno.
