@@ -87,7 +87,7 @@ export class CandleModel {
       this.keys[part] = key
       return true
     }
-    const done = progress >= 1
+    const done = candle.session.phase === 'terminada' // el sello se queda aunque la mires llena
     const jar = changed('jar', [candle.jar, candle.tint])
     if (jar) this.buildJar(candle)
     if (changed('wax', candle.wax)) {
@@ -298,10 +298,12 @@ export class CandleModel {
   }
 
   /** Devuelve cuánta llama hay, de 0 a 1. */
-  animate(time: number, dt: number, lit: boolean, camera: THREE.Camera, calm: boolean) {
-    this.life = THREE.MathUtils.clamp(this.life + (lit ? dt / 0.9 : -dt / 0.35), 0, 1)
+  animate(time: number, dt: number, lit: boolean, camera: THREE.Camera, calm: boolean, fadeSeconds = 0.8) {
+    this.life = THREE.MathUtils.clamp(this.life + (lit ? dt / 0.9 : -dt / fadeSeconds), 0, 1)
     const life = smooth(this.life, 0, 1)
     this.flame.visible = life > 0.01
+    // Al terminarse la cera, la mecha espera a que la llama se vaya.
+    this.wick.visible = this.progress < 1500 || this.life > 0
     this.flameMat.uniforms.uTime.value = time
     this.flameMat.uniforms.uLife.value = life
     this.flameMat.uniforms.uCalm.value = calm ? 0.15 : 1
@@ -321,6 +323,11 @@ export class CandleModel {
   /** Para la foto del catálogo de frascos: sin cera, papeles ni sello. */
   showOnlyJar() {
     this.group.children.forEach((c) => (c.visible = c === this.jar))
+  }
+
+  /** Todavía hay llama, aunque se esté apagando. */
+  get burning() {
+    return this.life > 0
   }
 
   scentColors() {

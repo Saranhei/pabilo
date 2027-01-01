@@ -35,13 +35,14 @@ export const usePromise = <T>(make: () => Promise<T>, key: string) => {
 }
 
 // ---------- Pantallas: viven en la dirección (#/estante), así el botón «atrás» funciona ----------
-export type Route = { view: 'taller'; id: string | null } | { view: 'vela'; id: string } | { view: 'estante' }
+export type Route = { view: 'taller'; id: string | null } | { view: 'vela'; id: string } | { view: 'estante'; id: string | null } | { view: 'salita' }
 
 const parse = (hash: string): Route | null => {
   const [view, id] = hash.replace(/^#\/?/, '').split('/')
   if (view === 'taller') return { view, id: id ?? null }
   if (view === 'vela' && id) return { view, id }
-  if (view === 'estante') return { view }
+  if (view === 'estante') return { view, id: id ?? null }
+  if (view === 'salita') return { view }
   return null
 }
 export const go = (r: Route) => {

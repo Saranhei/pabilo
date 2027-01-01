@@ -6,7 +6,7 @@ const use = (name: string, el: HTMLCanvasElement) =>
   el.toBlob((b) => b && document.documentElement.style.setProperty(name, `url("${URL.createObjectURL(b)}")`), 'image/webp', 0.85)
 
 /** Alto de cada fila del estante; es el mismo --fila de styles.css. */
-const SHELF_ROW = 344
+const SHELF_ROW = 304
 
 export const paintBackdrops = () => {
   use('--pared', wallCanvas())

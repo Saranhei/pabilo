@@ -15,6 +15,8 @@ export const StageView = ({ events, label, onStage, onError, ...props }: Props) 
         select: (id) => latest.current.select(id),
         moveTopper: (...a) => latest.current.moveTopper(...a),
         moveSticker: (...a) => latest.current.moveSticker(...a),
+        tap: (on) => latest.current.tap(on),
+        point: (at) => latest.current.point(at),
       })
       onStage(stage.current)
     } catch (e) {

@@ -29,21 +29,28 @@ export const woodCanvas = (w = 1024, h = 1024, planks = 5, base = [104, 74, 54])
   return el
 }
 
-export const wallCanvas = () => {
+const blot = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) => {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+  g.addColorStop(0, color)
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(x - r, y - r, r * 2, r * 2)
+}
+
+export const wallCanvas = (base = '#5b7264') => {
   const [el, ctx] = canvas(1024, 1024)
-  ctx.fillStyle = '#5b7264'
+  ctx.fillStyle = base
   ctx.fillRect(0, 0, 1024, 1024)
   const rnd = random(5)
   for (let i = 0; i < 1500; i++) {
     const r = 14 + rnd() * 90
     const x = rnd() * 1024
     const y = rnd() * 1024
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
     const a = 0.02 + rnd() * 0.035
-    g.addColorStop(0, rnd() > 0.5 ? `rgba(150,170,140,${a})` : `rgba(10,22,20,${a * 1.5})`)
-    g.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = g
-    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+    const color = rnd() > 0.5 ? `rgba(150,170,140,${a})` : `rgba(10,22,20,${a * 1.5})`
+    // Lo que se sale por un borde entra por el otro: así la pared se repite sin costuras.
+    const wrap = (v: number) => (v < r ? [v, v + 1024] : v > 1024 - r ? [v, v - 1024] : [v])
+    for (const px of wrap(x)) for (const py of wrap(y)) blot(ctx, px, py, r, color)
   }
   return el
 }

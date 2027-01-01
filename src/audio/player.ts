@@ -103,18 +103,28 @@ const apply = () => {
 }
 
 export const setMix = (volumes: Record<TrackId, number>, on: boolean) => {
+  const changed = wanted !== volumes || audible !== on
   wanted = volumes
   audible = on
+  if (!changed) return
   apply()
 }
 
 /** `fin`: se apagó la mecha. `listo`: terminó el descanso. `logro`: la vela se terminó. */
 export const chime = (kind: 'fin' | 'listo' | 'logro') => {
   if (!ctx) return
-  const notes = { fin: [76, 72, 67], listo: [67, 72, 76], logro: [67, 72, 76, 79, 84] }[kind]
-  const t0 = ctx.currentTime + 0.05
+  // «Pim, pim, pum» al apagarse. Están en la tonalidad del tema, así no chocan con la música.
+  const notes = { fin: [79, 79, 67], listo: [67, 72, 76], logro: [67, 72, 76, 79, 84] }[kind]
+  const t0 = ctx.currentTime + 0.25
+  if (audible) {
+    // La música baja un momento para dejar oír la campanita, y vuelve sola.
+    const g = master.gain
+    g.cancelScheduledValues(ctx.currentTime)
+    g.setTargetAtTime(0.35, ctx.currentTime, 0.12)
+    g.setTargetAtTime(1, t0 + notes.length * 0.34 + 1.1, 0.8)
+  }
   notes.forEach((m, i) => {
-    for (const [ratio, gain, decay] of [[1, 0.2, 2.6], [2.76, 0.07, 1.3], [5.4, 0.025, 0.6]]) {
+    for (const [ratio, gain, decay] of [[1, 0.28, 2.6], [2.76, 0.09, 1.3], [5.4, 0.03, 0.6]]) {
       const o = ctx!.createOscillator()
       const g = ctx!.createGain()
       const at = t0 + i * 0.34

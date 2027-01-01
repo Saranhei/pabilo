@@ -34,6 +34,16 @@ flowchart LR
 - **Vidrio sin refracción.** Es transparente con bordes más opacos. La refracción real se ve un poco mejor, pero traba los celulares.
 - **Batería.** Con la vela apagada y quieta no se dibuja nada; encendida, a 30 cuadros por segundo y sin recalcular sombras.
 
+## La escena tiene tres modos
+
+| Modo | Dónde | Qué hace |
+|---|---|---|
+| `mesa` | Taller y reloj | Una vela sobre la mesa |
+| `vitrina` | Vela ampliada | La misma vela con fondo transparente, para que se vea el estante borroso atrás |
+| `salita` | La salita | `scene/salita.ts`: muchas velas, otra habitación. Aparecen de a una y comparten una sola luz, porque una luz por vela traba los celulares |
+
+Es siempre el mismo lienzo: los navegadores de celular permiten muy pocos lienzos 3D a la vez.
+
 ## La fase de una vela
 
 ```mermaid

@@ -20,15 +20,26 @@
 - Arde una sola vela por vez. Encender otra apaga la primera y guarda su tiempo.
 
 ## Descansar
-- Al terminar el pomodoro la mecha se apaga sola, suena una campanita y la app propone algo para hacer lejos de la pantalla.
+- Al terminar el pomodoro suena «pim, pim, pum», la llama se va apagando de a poco y la app propone algo para hacer lejos de la pantalla.
 - **No se puede encender hasta que pase el descanso.** Dice a qué hora vuelve a prender.
 - Cada vela tiene sus tiempos: pomodoro (5 a 120 min), descanso (1 a 60), descanso largo y cada cuántos pomodoros toca.
+- La música y los sonidos siguen durante el descanso, y hasta 10 minutos después si no volvés a encender. Se cortan con **Apagar un rato**.
 - Cuando termina el descanso suena otra campanita. Encender de nuevo es decisión tuya; no arranca sola.
 
 ## Terminar
 - Al cumplir el tiempo total la vela queda vacía, con un sello de lacre, en **Frascos vacíos**.
 - Si el total no es múltiplo del pomodoro, el último es más corto.
 - Los descansos no cuentan para el tiempo total.
+
+## Mirar las velas (Estante)
+- Al pasar el mouse, un globito dice cuándo se creó y cuándo se terminó, o cuánta cera le queda. En el celular, esos datos están en la vela ampliada.
+- Al tocar una, se agranda delante del estante. Gira en 3D y se cierra tocando afuera, con **Cerrar** o con Escape.
+- **Verla llena** la muestra como cuando la armaste. Es solo para mirar: no cambia la cera ni el tiempo.
+
+## La salita
+Otra habitación, con una mesita donde arden juntas las velas terminadas. Sirve para quedarse un rato: no corre ningún reloj y no cambia nada guardado.
+- La mesita crece con la cantidad de velas. Entran 12 (7 en el celular parado); si hay más, **Traer otras velas** las va cambiando.
+- Al pasar el mouse o tocar una, aparece su globito. Arrastrar gira la mesa.
 
 ## Casos raros
 | Qué pasa | Qué hace la app |

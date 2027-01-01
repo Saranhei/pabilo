@@ -40,7 +40,7 @@ button:disabled { cursor: default; }
 .escena-lienzo:focus-visible { outline-offset: -4px; }
 .sin-3d { padding: 5rem 1.5rem; max-width: 34rem; }
 .app:not([data-view='taller']) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.app[data-view='estante'] .escena { display: none; }
+.app[data-view='estante']:not([data-ampliada]) .escena { display: none; }
 
 .barra {
   position: fixed; z-index: 3; inset: 0 0 auto;
@@ -51,6 +51,7 @@ button:disabled { cursor: default; }
 .barra > * { display: flex; gap: 1rem; pointer-events: auto; }
 .barra a, .barra button { padding: 0.5rem 0; color: var(--papel); text-decoration: none; text-shadow: 0 1px 6px #0009; }
 .barra a { font-family: Mansalva, cursive; font-size: 1.12rem; }
+.barra a:focus-visible { outline-offset: -3px; }
 .barra a[aria-current] { background: linear-gradient(var(--miel), var(--miel)) 0 calc(100% - 0.42rem) / 100% 2px no-repeat; }
 
 
@@ -163,13 +164,53 @@ legend, .campo, .hoja h3 { font-size: 1.05rem; margin-bottom: 0.45rem; padding: 
 .estante header p { flex: 1 1 16rem; }
 .estante h2 { font-family: Mansalva, cursive; font-size: 1.35rem; margin: 1.6rem 0 0; }
 /* El fondo repite una tabla por fila. El alto coincide con SHELF_ROW en backdrops.ts. */
-.tablas { --fila: 344px; --foto: 214px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: var(--fila); background: var(--tabla) 0 0 / 1200px var(--fila); }
-.tablas button { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.tablas { --fila: 304px; --foto: 214px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: var(--fila); background: var(--tabla) 0 0 / 1200px var(--fila); }
+.tablas li { position: relative; }
+.tablas button { width: 100%; height: 232px; display: flex; flex-direction: column; align-items: center; }
 .tablas img, .tablas .foto-vacia { height: var(--foto); width: 196px; margin: 0 -24px; flex: none; object-fit: contain; transition: transform 0.18s; transform-origin: 50% 92%; }
 @media (hover: hover) { .tablas button:hover img { transform: rotate(-1.5deg) scale(1.03); } }
-.nombre { margin-top: 3.25rem; padding: 0 0.4rem; font-weight: 700; line-height: 1.15; max-height: 2.3em; overflow: hidden; overflow-wrap: anywhere; }
-.nota { font-size: 0.9rem; color: #d3c5a4; }
 .tablas .vacio { grid-column: 1 / -1; padding-top: 118px; max-width: none; }
+
+
+.titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.6rem; margin-top: 1.6rem; }
+.titulo h2 { margin: 0; }
+
+/* ---------- Globito de pensamiento ---------- */
+.globo {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(100% - 42px); translate: -50% 0; width: max-content; max-width: 19rem;
+  padding: 0.7rem 1.15rem; background: var(--papel); color: var(--tinta); border-radius: 46% 54% 50% 50% / 58% 52% 48% 42%;
+  font-size: 0.92rem; line-height: 1.3; text-align: center; pointer-events: none; filter: drop-shadow(0 4px 9px #0007);
+}
+.globo > span { display: block; }
+.globo > span:nth-last-of-type(-n + 2) { white-space: nowrap; }
+.globo i { position: absolute; background: var(--papel); border-radius: 50%; }
+.globo i:nth-last-child(2) { width: 14px; height: 12px; left: 46%; bottom: -15px; }
+.globo i:last-child { width: 8px; height: 7px; left: 50%; bottom: -26px; }
+.tablas .globo { opacity: 0; scale: 0.9; transform-origin: 50% 120%; transition: opacity 0.16s, scale 0.16s; }
+.tablas button:focus-visible + .globo { opacity: 1; scale: 1; }
+@media (hover: hover) { .tablas li:hover .globo { opacity: 1; scale: 1; } }
+.globo-suelto { position: absolute; width: 0; height: 0; }
+.globo-suelto .globo { bottom: 24px; }
+
+/* ---------- Vela ampliada, delante del estante ---------- */
+.estante { transition: filter 0.25s; }
+.app[data-ampliada] .estante { filter: blur(7px); }
+.app[data-ampliada] .barra { visibility: hidden; }
+.app[data-ampliada] .escena { position: fixed; inset: 0; z-index: 4; background: #0a100ea6; animation: escribir 0.25s ease-out; }
+.app[data-ampliada] .escena-lienzo { animation: acercar 0.38s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes acercar { from { transform: scale(0.72); } }
+.vitrina { position: fixed; z-index: 5; inset: auto 0 0; padding: 0 1.2rem calc(env(safe-area-inset-bottom) + 1.3rem); display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; pointer-events: none; }
+.vitrina button, .vitrina dialog { pointer-events: auto; }
+.vitrina p > span { display: block; }
+.vitrina .acciones { justify-content: center; }
+.vitrina .cerrar { position: fixed; top: calc(env(safe-area-inset-top) + 0.4rem); right: 1.1rem; }
+
+/* ---------- Salita ---------- */
+.salita { grid-area: 1 / 1; z-index: 1; position: relative; display: flex; align-items: flex-end; justify-content: center; text-align: center; pointer-events: none; padding: 0 1.2rem calc(env(safe-area-inset-bottom) + 0.8rem); }
+.salita button { pointer-events: auto; }
+.salita p { text-shadow: 0 1px 8px #000a; text-wrap: balance; }
+.salita .acciones { justify-content: center; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---------- Hojas ---------- */
 .hoja { border: 0; padding: 0; color: var(--papel); background: var(--vino); width: min(440px, 100vw); max-width: none; max-height: 86dvh; margin: auto; border-radius: 18px 7px 22px 9px / 9px 20px 8px 18px; }
@@ -187,6 +228,8 @@ legend, .campo, .hoja h3 { font-size: 1.05rem; margin-bottom: 0.45rem; padding: 
 @media (max-width: 560px) {
   .barra, .barra > * { gap: 0.9rem; }
   .barra button { width: 40px; min-height: 42px; }
+  /* No entra en la barra del celular; se llega desde el estante. */
+  .barra .a-la-salita:not([aria-current]) { display: none; }
   .barra .dibujo { display: block; margin: auto; }
   .barra button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .hoja { margin: auto 0 0; width: 100vw; border-radius: 16px 9px 0 0 / 9px 16px 0 0; }

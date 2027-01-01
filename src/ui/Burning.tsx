@@ -5,6 +5,7 @@ import { focusPhrase, restPhrase, seedOf } from '../domain/phrases'
 import { burnedMs, clock, currentPomodoroMs, duration, pomodoroElapsed, pomodorosTotal, remainingMs, totalMs } from '../domain/session'
 import type { Settings } from '../data/store'
 import { Matches, Sheet } from './bits'
+import { longDate } from './dates'
 import { useNow } from './hooks'
 
 type Props = {
@@ -35,7 +36,6 @@ const phraseFor = (c: Candle, settings: Settings, now: number) => {
   return s.pomodoros > 0 ? 'Ya descansaste. ¿Encendemos de nuevo?' : 'Cuando quieras, encendela.'
 }
 
-const date = (t: number) => new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }).format(t)
 const hour = (t: number) => new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(t)
 
 export const Burning = ({ candle, settings, onLight, onSnuff, onEdit, onDelete, onShelf, onNew }: Props) => {
@@ -53,7 +53,7 @@ export const Burning = ({ candle, settings, onLight, onSnuff, onEdit, onDelete, 
         <h1>{candle.purpose}</h1>
         {s.phase === 'terminada' ? (
           <>
-            <p className="logro">{duration(plan.totalMin)} de concentración en {s.pomodoros === 1 ? 'un pomodoro' : `${s.pomodoros} pomodoros`}. Terminada el {date(s.doneAt!)}.</p>
+            <p className="logro">{duration(plan.totalMin)} de concentración en {s.pomodoros === 1 ? 'un pomodoro' : `${s.pomodoros} pomodoros`}. Terminada el {longDate(s.doneAt!)}.</p>
             <div className="acciones">
               <button type="button" className="principal" onClick={onShelf}>Ver el estante</button>
               <button type="button" className="texto" onClick={onNew}>Armar otra vela</button>

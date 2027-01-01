@@ -11,17 +11,20 @@ import { loadDraft, saveDraft, starter, surprise } from './draft'
 import { go, useMedia, useNow, useRoute, useWakeLock, WIDE } from './hooks'
 import { announce } from './notify'
 import { SettingsPanel, SoundPanel } from './Panels'
+import { Lounge } from './Lounge'
 import { Shelf } from './Shelf'
+import { Showcase } from './Showcase'
 import { StageView } from './StageView'
 import { Workshop, type TabId } from './Workshop'
 
+const LINGER_MS = 10 * 60_000
 const NO_INSET = { left: 0, right: 0, top: 0, bottom: 0 }
 
 export const App = () => {
   const { candles, settings } = useStore()
   const saveFailed = useSaveFailed()
   const active = candles.find((c) => c.session.phase === 'encendida' || c.session.phase === 'descanso')
-  const route = useRoute(() => (active ? { view: 'vela', id: active.id } : candles.length > 0 ? { view: 'estante' } : { view: 'taller', id: null }))
+  const route = useRoute(() => (active ? { view: 'vela', id: active.id } : candles.length > 0 ? { view: 'estante', id: null } : { view: 'taller', id: null }))
   const [ready, setReady] = useState(false)
   const [broken, setBroken] = useState(false)
   const [sheet, setSheet] = useState<'sonidos' | 'ajustes' | null>(null)
@@ -60,7 +63,8 @@ export const App = () => {
       setTab('proposito')
       return
     }
-    const candle = { ...draft, purpose: draft.purpose.trim() }
+    // Cuenta como creada cuando la guardás, no cuando abriste el taller.
+    const candle = { ...draft, purpose: draft.purpose.trim(), createdAt: editId ? draft.createdAt : Date.now() }
     if (!actions.saveCandle(candle)) return
     if (lightIt) {
       unlockAudio()
@@ -71,12 +75,32 @@ export const App = () => {
       saveDraft(null)
       setDraft(starter())
     }
-    go(lightIt || editId ? { view: 'vela', id: candle.id } : { view: 'estante' })
+    go(lightIt || editId ? { view: 'vela', id: candle.id } : { view: 'estante', id: null })
   }
+
+  // ---------- Vela ampliada y salita ----------
+  const openId = route.view === 'estante' ? route.id : null
+  const open = candles.find((c) => c.id === openId)
+  const [full, setFull] = useState(false)
+  const closeShowcase = useCallback(() => go({ view: 'estante', id: null }), [])
+  useEffect(() => setFull(false), [openId])
+
+  const inSalita = route.view === 'salita'
+  const [pointed, setPointed] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [round, setRound] = useState(0)
+  const done = useMemo(() => candles.filter((c) => c.session.phase === 'terminada').sort((a, b) => b.session.doneAt! - a.session.doneAt!), [candles])
+  const seats = wide ? 12 : 7
+  const guests = useMemo(() => {
+    if (!inSalita) return []
+    const from = (round % Math.max(1, Math.ceil(done.length / seats))) * seats
+    return done.slice(from, from + seats)
+  }, [inSalita, done, round, seats])
 
   const events: StageEvents = {
     select: setSelected,
     moveTopper: (id, x, z) => setDraft((d) => ({ ...d, toppers: d.toppers.map((t) => (t.id === id ? { ...t, x, z } : t)) })),
+    tap: (onCandle) => !onCandle && closeShowcase(),
+    point: setPointed,
     moveSticker: (id, angle, y) => setDraft((d) => ({ ...d, stickers: d.stickers.map((s) => (s.id === id ? { ...s, angle, y } : s)) })),
   }
   const tweak = (rot: number, size: number) => {
@@ -94,7 +118,10 @@ export const App = () => {
   const lit = candles.find((c) => c.session.phase === 'encendida')
   useEffect(() => {
     const tick = () => {
-      for (const { candle, event } of actions.tick(Date.now())) announce(candle, event)
+      for (const { candle, event } of actions.tick(Date.now())) {
+        announce(candle, event)
+        if (event !== 'pomodoro') setLingerUntil(Date.now() + LINGER_MS)
+      }
     }
     tick()
     const id = setInterval(tick, 500)
@@ -107,40 +134,47 @@ export const App = () => {
   useEffect(() => {
     document.title = active ? `${clock(remainingMs(active.session, active.plan, now))} ${active.session.phase === 'descanso' ? 'de descanso' : active.purpose}` : 'Pabilo'
   }, [active, now])
-  useWakeLock(lit !== undefined)
+  useWakeLock(lit !== undefined || inSalita)
 
   // ---------- Sonido ----------
-  const audible = lit !== undefined || sheet === 'sonidos'
+  // En el descanso la música sigue. Después espera un rato a que vuelvas a encender, y recién ahí se va.
+  const [lingerUntil, setLingerUntil] = useState(0)
+  const audible = active !== undefined || now < lingerUntil || inSalita || sheet === 'sonidos'
   useEffect(() => setMix(settings.volumes, audible), [settings.volumes, audible])
   useEffect(() => {
     // Si la página se abrió con una vela ya encendida, el primer toque en cualquier lado trae el sonido.
-    const f = () => lit && unlockAudio()
+    const f = () => audible && unlockAudio()
     addEventListener('pointerdown', f)
     return () => removeEventListener('pointerdown', f)
-  }, [lit])
+  }, [audible])
 
   useEffect(() => {
-    if (route.view === 'vela' && !current) go({ view: 'estante' })
-  }, [route.view, current])
+    if ((route.view === 'vela' && !current) || (openId && !open)) go({ view: 'estante', id: null })
+  }, [route.view, current, openId, open])
 
   const editing = route.view === 'taller'
-  const shown = editing ? draft : current ?? null
+  const shown = editing ? draft : current ?? open ?? null
   const inset = useMemo(() => {
     if (editing) return { ...NO_INSET, top: wide ? 70 : 34, bottom: 66 }
     const w = innerWidth
     const h = innerHeight
+    if (inSalita) return { ...NO_INSET, top: wide ? 110 : 54, bottom: 90 }
+    if (openId) return { ...NO_INSET, top: 46, bottom: h < 500 ? 120 : 176 }
     return wide ? { left: w * 0.46, right: w * 0.04, top: 40, bottom: 30 } : { ...NO_INSET, top: Math.min(150, h * 0.17), bottom: Math.min(h * 0.43, 350) }
     // `now` no hace falta: se recalcula al girar el dispositivo o cambiar de pantalla.
-  }, [editing, wide])
+  }, [editing, wide, inSalita, openId])
 
   const phase = route.view === 'vela' ? current?.session.phase : undefined
+  const shownLit = !editing && shown?.session.phase === 'encendida'
+  const shownProgress = !shown || (open && full) ? 0 : progress(shown.session, shown.plan, now)
   return (
-    <div className="app" data-view={route.view} data-phase={phase}>
+    <div className="app" data-view={route.view} data-phase={phase} data-ampliada={open ? '' : undefined}>
       <header className="barra">
         <nav aria-label="Secciones">
           <a href="#/taller" aria-current={editing ? 'page' : undefined}>Taller</a>
           {active && <a href={`#/vela/${active.id}`} aria-current={current?.id === active.id ? 'page' : undefined}>{active.session.phase === 'descanso' ? 'Descanso' : 'Encendida'}</a>}
           <a href="#/estante" aria-current={route.view === 'estante' ? 'page' : undefined}>Estante</a>
+          {(done.length > 0 || inSalita) && <a href="#/salita" className="a-la-salita" aria-current={inSalita ? 'page' : undefined} onClick={unlockAudio}>Salita</a>}
         </nav>
         <div>
           <button type="button" className="texto" onClick={() => { unlockAudio(); setSheet('sonidos') }}><NoteIcon /><span>Sonidos</span></button>
@@ -153,7 +187,7 @@ export const App = () => {
           ? <p className="sin-3d">Este navegador no puede mostrar 3D. Probá con Safari, Chrome o Firefox actualizados. El reloj funciona igual.</p>
           : ready && (
             <StageView
-              candle={shown} progress={shown ? progress(shown.session, shown.plan, now) : 0} lit={!editing && phase === 'encendida'}
+              candle={shown} mode={inSalita ? 'salita' : open ? 'vitrina' : 'mesa'} guests={guests} progress={shownProgress} lit={shownLit} gentle={shown?.session.phase === 'descanso' || shown?.session.phase === 'terminada'}
               editing={editing} selected={selected} inset={inset} events={events} label={shown ? `Vela en 3D: ${shown.purpose || 'sin propósito todavía'}` : 'Vela'}
               onStage={(s) => void (stage.current = s)} onError={() => setBroken(true)}
             />
@@ -188,14 +222,26 @@ export const App = () => {
         <Burning
           candle={current} settings={settings}
           onLight={() => { unlockAudio(); actions.light(current.id, Date.now()) }}
-          onSnuff={() => actions.snuff(current.id, Date.now())}
+          onSnuff={() => { setLingerUntil(0); actions.snuff(current.id, Date.now()) }}
           onEdit={() => go({ view: 'taller', id: current.id })}
-          onDelete={() => { actions.deleteCandle(current.id); go({ view: 'estante' }) }}
-          onShelf={() => go({ view: 'estante' })}
+          onDelete={() => { actions.deleteCandle(current.id); go({ view: 'estante', id: null }) }}
+          onShelf={() => go({ view: 'estante', id: null })}
           onNew={() => go({ view: 'taller', id: null })}
         />
       )}
-      {route.view === 'estante' && ready && <Shelf candles={candles} onOpen={(id) => go({ view: 'vela', id })} onNew={() => go({ view: 'taller', id: null })} />}
+      {route.view === 'estante' && ready && (
+        <Shelf
+          candles={candles} covered={open !== undefined} onOpen={(id) => go({ view: 'estante', id })}
+          onNew={() => go({ view: 'taller', id: null })} onSalita={() => { unlockAudio(); go({ view: 'salita' }) }}
+        />
+      )}
+      {open && (
+        <Showcase
+          candle={open} full={full} setFull={setFull} onClose={closeShowcase} onUse={() => go({ view: 'vela', id: open.id })}
+          onDelete={() => { actions.deleteCandle(open.id); closeShowcase() }}
+        />
+      )}
+      {inSalita && <Lounge done={done} shown={guests} pointed={pointed} onMore={() => setRound((r) => r + 1)} onShelf={closeShowcase} />}
 
       {saveFailed && <p className="alerta" role="alert">Este navegador no deja guardar. Tus velas se van a perder al cerrar: salí del modo privado o liberá espacio.</p>}
       <Sheet title="Sonidos" open={sheet === 'sonidos'} onClose={() => setSheet(null)}><SoundPanel settings={settings} /></Sheet>

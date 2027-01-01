@@ -99,3 +99,8 @@ export const NoteIcon = () => (
 export const DialIcon = () => (
   <svg className="dibujo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M17.5 7H21M3 17h3.5M12 17h9" /><circle cx="14.8" cy="7" r="2.7" /><circle cx="9.2" cy="17" r="2.7" /></svg>
 )
+
+/** Globito de pensamiento. */
+export const Bubble = ({ lines }: { lines: string[] }) => (
+  <span className="globo" aria-hidden="true">{lines.map((l) => <span key={l}>{l}</span>)}<i /><i /></span>
+)

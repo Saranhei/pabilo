@@ -3,12 +3,21 @@ import * as THREE from 'three'
 import type { Candle } from '../domain/candle'
 import { CandleModel } from './candleModel'
 import { roomReflections } from './environment'
+import { Salita } from './salita'
 import { softDot, texture, wallCanvas, woodCanvas } from './textures'
 
+/** `mesa`: taller y reloj. `vitrina`: la vela sola, sobre fondo transparente. `salita`: todas juntas en la otra habitación. */
+export type StageMode = 'mesa' | 'vitrina' | 'salita'
+
 export type StageProps = {
+  mode: StageMode
+  /** Velas de la salita. */
+  guests: Candle[]
   candle: Candle | null
   progress: number
   lit: boolean
+  /** Terminó un pomodoro: la llama se va de a poco, en vez de apagarse de un soplido. */
+  gentle: boolean
   editing: boolean
   selected: string | null
   /** Parte de la pantalla tapada por textos, para centrar la vela en lo que queda libre. */
@@ -18,6 +27,10 @@ export type StageEvents = {
   select: (id: string | null) => void
   moveTopper: (id: string, x: number, z: number) => void
   moveSticker: (id: string, angle: number, y: number) => void
+  /** Un toque corto en la vitrina: sobre la vela o afuera. */
+  tap: (onCandle: boolean) => void
+  /** En la salita, qué vela se está señalando y dónde va su globito. */
+  point: (at: { id: string; x: number; y: number } | null) => void
 }
 
 const PITCH = { min: 0.04, max: 1.35, start: 0.36 }
@@ -28,7 +41,7 @@ type Puff = { sprite: THREE.Sprite; age: number; life: number; vx: number; seed:
 export class Stage {
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
-  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60)
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.3, 240)
   private model = new CandleModel(() => {
     this.changed = true
     this.wake()
@@ -36,7 +49,8 @@ export class Stage {
   private clock = new THREE.Timer()
   private time = 0
   private props: StageProps = {
-    candle: null, progress: 0, lit: false, editing: false, selected: null, inset: { left: 0, right: 0, top: 0, bottom: 0 },
+    mode: 'mesa', guests: [],
+    candle: null, progress: 0, lit: false, gentle: false, editing: false, selected: null, inset: { left: 0, right: 0, top: 0, bottom: 0 },
   }
   private yaw = -0.25
   private yawSpeed = 0
@@ -57,6 +71,12 @@ export class Stage {
   private nextPuff = 0
   private wasLit = false
   private changed = true
+  private room = new THREE.Group()
+  private salita: Salita | null = null
+  private pointed: string | null = null
+  /** En la vitrina la cera sube o baja de a poco cuando se cambia entre llena y como está. */
+  private shownProgress = 0
+  private backdrop = new THREE.Color('#121a18')
   private calm = matchMedia('(prefers-reduced-motion: reduce)')
   private observer: ResizeObserver
   private size = { w: 1, h: 1 }
@@ -64,13 +84,14 @@ export class Stage {
   private cleanup: (() => void)[] = []
 
   constructor(private canvas: HTMLCanvasElement, private events: StageEvents) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.12
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false // se recalcula solo si algo se movió: ver render()
-    this.scene.background = new THREE.Color('#121a18')
+    this.renderer.setClearColor(0x000000, 0)
+    this.scene.background = this.backdrop
     this.scene.environment = roomReflections(this.renderer)
     this.scene.environmentIntensity = 0.5
 
@@ -113,18 +134,23 @@ export class Stage {
     table.receiveShadow = true
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ map: texture(wallCanvas()), roughness: 0.95 }))
     wall.position.set(0, 4, -2.7)
-    this.scene.add(table, wall)
+    this.room.add(table, wall)
+    this.scene.add(this.room)
   }
 
   set(props: StageProps) {
-    const fresh = props.candle?.id !== this.props.candle?.id
+    const moved = props.mode !== this.props.mode
+    const fresh = moved || props.candle?.id !== this.props.candle?.id
     this.props = props
-    this.model.group.visible = props.candle !== null
-    if (props.candle) this.model.update(props.candle, props.progress, props.editing ? props.selected : null)
+    if (moved) this.enter(props.mode)
+    if (this.salita && props.mode === 'salita') this.salita.set(props.guests, this.time)
+    this.model.group.visible = props.candle !== null && props.mode !== 'salita'
+    if (fresh || props.mode !== 'vitrina') this.shownProgress = props.progress
+    if (props.candle) this.model.update(props.candle, this.shownProgress, props.editing ? props.selected : null)
     if (fresh) {
-      this.yaw = -0.25
+      this.yaw = props.mode === 'salita' ? 0 : -0.25
       this.yawSpeed = 0
-      this.pitch = PITCH.start
+      this.pitch = this.startPitch
       this.zoom = 1
       this.wasLit = props.lit
       this.smoke = 0
@@ -134,6 +160,25 @@ export class Stage {
     this.wake()
   }
 
+  private enter(mode: StageMode) {
+    if (mode === 'salita') {
+      if (!this.salita) {
+        this.salita = new Salita(this.dot, () => (this.changed = true))
+        this.scene.add(this.salita.group)
+      }
+    } else this.salita?.leave()
+    if (this.salita) this.salita.group.visible = mode === 'salita'
+    this.room.visible = mode === 'mesa'
+    this.scene.background = mode === 'vitrina' ? null : this.backdrop
+    this.halo.material.opacity = 0
+    this.point(null)
+    this.changed = true
+  }
+
+  private get startPitch() {
+    return { mesa: PITCH.start, vitrina: 0.26, salita: 0.42 }[this.props.mode]
+  }
+
   /** Dibuja durante un rato; después se duerme hasta que algo cambie, para cuidar la batería. */
   wake() {
     this.awakeUntil = performance.now() + 700
@@ -141,7 +186,7 @@ export class Stage {
 
   faceFront() {
     this.yaw = Math.round(this.yaw / (Math.PI * 2)) * Math.PI * 2
-    this.pitch = PITCH.start
+    this.pitch = this.startPitch
     this.zoom = 1
     this.yawSpeed = 0
     this.wake()
@@ -173,14 +218,17 @@ export class Stage {
     const { left, right, top, bottom } = this.props.inset
     const freeW = Math.max(120, w - left - right)
     const freeH = Math.max(120, h - top - bottom)
-    const tall = this.model.shape.height
-    const wide = this.model.shape.kind === 'taza' ? 3.3 : 2.7
+    const party = this.props.mode === 'salita' ? this.salita : null
+    const r = party?.radius ?? 0
+    // La mesita se ve más alta cuanto más de arriba se la mira.
+    const tall = party ? 2.3 + 2 * r * Math.sin(this.pitch) : this.model.shape.height
+    const wide = party ? 2 * r + 0.3 : this.model.shape.kind === 'taza' ? 3.3 : 2.7
     const tan = Math.tan((this.camera.fov * Math.PI) / 360)
     // La vela tiene que entrar en el rectángulo libre, a lo alto y a lo ancho.
     const byHeight = ((tall + 1.15) * h) / freeH / (2 * tan)
     const byWidth = (wide * h) / freeW / (2 * tan)
-    const d = Math.max(byHeight, byWidth) * this.zoom + 0.9
-    const center = tall * 0.5 + 0.16
+    const d = Math.max(byHeight, byWidth) * this.zoom + 0.9 + r * 0.55
+    const center = party ? 0.85 : tall * 0.5 + 0.16
     this.camera.position.set(0, center + Math.sin(this.pitch) * d, Math.cos(this.pitch) * d)
     this.camera.lookAt(0, center, 0)
     this.camera.aspect = w / h
@@ -192,7 +240,7 @@ export class Stage {
   private loop = () => {
     this.frame = requestAnimationFrame(this.loop)
     const now = performance.now()
-    const busy = this.props.lit || now < this.awakeUntil || Math.abs(this.yawSpeed) > 0.02 || this.smoke > 0 || this.puffs.some((p) => p.sprite.visible)
+    const busy = this.props.lit || this.model.burning || this.props.mode === 'salita' || now < this.awakeUntil || Math.abs(this.yawSpeed) > 0.02 || this.smoke > 0 || this.puffs.some((p) => p.sprite.visible)
     if (!busy) return
     // Una vela que solo arde se dibuja a 30 por segundo: se ve igual y gasta la mitad.
     if (now >= this.awakeUntil && now - this.lastRender < 31) return
@@ -208,24 +256,79 @@ export class Stage {
       this.yawSpeed *= Math.exp(-dt * 3.2)
       if (Math.abs(this.yawSpeed) < 0.02) this.yawSpeed = 0
     }
+    if (this.props.mode === 'salita') return this.renderSalita(dt)
+    const gap = this.props.progress - this.shownProgress
+    if (gap !== 0 && this.props.candle) {
+      const step = this.calm.matches ? 1 : dt / 1.3
+      this.shownProgress = Math.abs(gap) <= step ? this.props.progress : this.shownProgress + Math.sign(gap) * step
+      this.model.update(this.props.candle, this.shownProgress)
+    }
     if (this.model.group.rotation.y !== this.yaw || this.changed) this.renderer.shadowMap.needsUpdate = true
     this.changed = false
     this.model.group.rotation.y = this.yaw
     this.placeCamera()
-    const life = this.model.animate(this.time, dt, this.props.lit, this.camera, this.calm.matches)
+    const life = this.model.animate(this.time, dt, this.props.lit, this.camera, this.calm.matches, this.props.gentle ? 7 : 0.8)
     // Con la vela encendida baja la luz del cuarto.
+    this.fitShadows(0)
     this.key.intensity = 1.5 - 1.0 * life
     this.scene.environmentIntensity = 0.5 - 0.22 * life
     this.model.flamePosition(this.halo.position)
     this.halo.scale.setScalar(2.9)
     this.halo.material.opacity = 0.34 * life
-    this.animateAir(dt)
+    this.animateAir(dt, life)
     this.renderer.render(this.scene, this.camera)
   }
 
-  private animateAir(dt: number) {
-    if (this.wasLit && !this.props.lit) this.smoke = 2.6
-    this.wasLit = this.props.lit
+  private renderSalita(dt: number) {
+    const party = this.salita!
+    if (this.changed || Math.abs(this.yawSpeed) > 0 || this.drag) this.renderer.shadowMap.needsUpdate = true
+    this.changed = false
+    this.placeCamera()
+    const light = party.animate(this.time, dt, this.yaw, this.camera, this.calm.matches)
+    this.fitShadows(party.radius)
+    this.key.intensity = 0.95 - 0.45 * light
+    this.scene.environmentIntensity = 0.34 - 0.08 * light
+    // Una sola luz por todas las llamas: con una por vela, los celulares no llegan.
+    const flicker = this.calm.matches ? 1 : 0.95 + 0.05 * Math.sin(this.time * 7.1) * Math.sin(this.time * 3.3)
+    this.model.light.position.set(0, 2.6 + party.radius * 0.18, party.radius * 0.25)
+    this.model.light.intensity = light * flicker * (7 + party.radius * 2.6)
+    this.halo.material.opacity = 0
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  private shadowRadius = 0
+  /** Agranda la zona con sombras para que entre la mesita, o la vuelve a la de una vela sola. */
+  private fitShadows(r: number) {
+    if (this.shadowRadius === r) return
+    this.shadowRadius = r
+    const cam = this.key.shadow.camera
+    Object.assign(cam, r > 0 ? { left: -r - 1, right: r + 1, top: r + 1.5, bottom: -r - 1 } : { left: -2.6, right: 2.6, top: 3, bottom: -2.2 })
+    cam.near = r > 0 ? -r : 1
+    cam.far = 14 + r
+    cam.updateProjectionMatrix()
+    this.renderer.shadowMap.needsUpdate = true
+  }
+
+  private point(id: string | null) {
+    if (id === null && this.pointed === null) return
+    this.pointed = id
+    const at = id ? this.salita?.above(id) : null
+    if (!id || !at) return this.events.point(null)
+    at.project(this.camera)
+    this.events.point({ id, x: ((at.x + 1) / 2) * this.size.w, y: ((1 - at.y) / 2) * this.size.h })
+  }
+
+  private hover(e: PointerEvent) {
+    this.aim(e.clientX, e.clientY)
+    const id = this.salita?.pick(this.ray.ray)?.id ?? null
+    if (id !== this.pointed) this.point(id)
+  }
+
+  private animateAir(dt: number, life: number) {
+    // El humo sale cuando la llama ya casi no está.
+    const alight = this.props.lit || life > 0.1
+    if (this.wasLit && !alight) this.smoke = 2.6
+    this.wasLit = alight
     this.smoke = Math.max(0, this.smoke - dt)
     this.nextPuff -= dt
     const scents = this.props.lit && !this.calm.matches ? this.model.scentColors() : []
@@ -271,6 +374,7 @@ export class Stage {
     on('pointermove', this.move)
     on('pointerup', this.up)
     on('pointercancel', this.up)
+    on('pointerleave', (e) => e.pointerType === 'mouse' && this.pointers.size === 0 && this.point(null))
     on('dblclick', () => this.faceFront())
     on('wheel', (e) => {
       e.preventDefault()
@@ -327,7 +431,10 @@ export class Stage {
 
   private move = (e: PointerEvent) => {
     const last = this.pointers.get(e.pointerId)
-    if (!last) return
+    if (!last) {
+      if (this.props.mode === 'salita') this.hover(e)
+      return
+    }
     const dx = e.clientX - last.x
     const dy = e.clientY - last.y
     last.x = e.clientX
@@ -342,6 +449,7 @@ export class Stage {
     }
     if (!this.drag) return
     if (this.drag.kind === 'spin') {
+      if (this.travelled >= 5) this.point(null)
       const turn = dx * 0.0085
       this.yaw += turn
       this.yawSpeed = turn * 32
@@ -365,7 +473,14 @@ export class Stage {
     this.pointers.delete(e.pointerId)
     this.pinch = 0
     if (this.pointers.size > 0) return
-    if (this.drag?.kind === 'spin' && this.travelled < 5 && this.props.editing) this.events.select(null)
+    if (this.drag?.kind === 'spin' && this.travelled < 5 && e.type === 'pointerup') {
+      if (this.props.editing) this.events.select(null)
+      if (this.props.mode === 'salita') this.hover(e)
+      if (this.props.mode === 'vitrina') {
+        this.aim(e.clientX, e.clientY)
+        this.events.tap(this.ray.intersectObjects(this.model.jarMeshes, false).length > 0)
+      }
+    }
     this.drag = null
     this.wake()
   }
@@ -398,6 +513,7 @@ export class Stage {
     this.observer.disconnect()
     this.cleanup.forEach((f) => f())
     this.model.dispose()
+    this.salita?.clear()
     this.renderer.dispose()
   }
 }
