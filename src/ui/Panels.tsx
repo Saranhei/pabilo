@@ -23,6 +23,7 @@ export const SoundPanel = ({ settings }: { settings: Settings }) => (
     <h3>Ambiente</h3>
     {AMBIENCE.map((t) => <Track key={t} id={t} settings={settings} />)}
     <h3>Música</h3>
+    <p className="ayuda">Son capas de un mismo tema: sumá una por una y se acoplan solas. El piano lleva la melodía.</p>
     {MUSIC.map((t) => <Track key={t} id={t} settings={settings} />)}
   </>
 )

@@ -29,6 +29,8 @@ flowchart LR
 - **Un frasco son dos funciones**: radio según la altura y sección según el ángulo (`scene/surface.ts`). Cera, etiqueta y stickers usan las mismas, así que calzan en cualquier frasco sin ajustes a mano.
 - **Todo está dibujado con código.** Moldes y flores son geometría; papeles y madera, canvas; stickers, SVG. No se descargan modelos ni fotos de nadie.
 - **Los sonidos se calculan** en un hilo aparte la primera vez que se usan. Son originales, así que no hay derechos de terceros.
+- **La música es un solo tema en capas** (piano, campanitas, nubes, cuencos, teclado, bajo, ritmo). Comparten tempo (72), ocho acordes y largo exacto. `player` anota cuándo arrancó el tema, y cada capa que se suma entra por donde va la canción; por eso siempre calzan. Una capa nueva tiene que usar `when()`, `ROOTS` y `CHORDS` de `synth.ts`.
+- **La mecha no tiene ruido de fondo.** Un ruido continuo, por bajo que sea, se escucha como viento. Hay una prueba que controla que haya silencio entre chasquidos.
 - **Vidrio sin refracción.** Es transparente con bordes más opacos. La refracción real se ve un poco mejor, pero traba los celulares.
 - **Batería.** Con la vela apagada y quieta no se dibuja nada; encendida, a 30 cuadros por segundo y sin recalcular sombras.
 

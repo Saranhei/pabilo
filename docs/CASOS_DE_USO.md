@@ -15,6 +15,7 @@
 - El reloj cuenta lo que falta del pomodoro. Los fósforos muestran cuántos hiciste.
 - La cera baja todo el tiempo que la vela está encendida, los moldes se derriten y las flores se hunden.
 - Aparece una frase nueva cada tantos minutos (*Ajustes*: de 1 a 15, o ninguna).
+- En **Sonidos** mezclás ambiente y música. Las músicas son capas del mismo tema: se suman de a una y se acoplan.
 - **Apagar un rato** pausa sin perder nada. Se puede volver a encender enseguida: no es un descanso.
 - Arde una sola vela por vez. Encender otra apaga la primera y guarda su tiempo.
 

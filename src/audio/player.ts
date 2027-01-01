@@ -4,10 +4,10 @@ import { RATE } from './synth'
 
 export const TRACK_NAMES: Record<TrackId, string> = {
   mecha: 'Mecha crepitando', lluvia: 'Lluvia', mar: 'Mar', viento: 'Viento', grillos: 'Grillos', marron: 'Ruido marrón',
-  nubes: 'Nubes', piano: 'Piano lento', cuencos: 'Cuencos', lofi: 'Lo-fi',
+  piano: 'Piano', campanitas: 'Campanitas', nubes: 'Nubes', cuencos: 'Cuencos', teclas: 'Teclado suave', bajo: 'Bajo', ritmo: 'Ritmo lo-fi',
 }
 export const AMBIENCE: TrackId[] = ['mecha', 'lluvia', 'mar', 'viento', 'grillos', 'marron']
-export const MUSIC: TrackId[] = ['nubes', 'piano', 'cuencos', 'lofi']
+export const MUSIC: TrackId[] = ['piano', 'campanitas', 'nubes', 'cuencos', 'teclas', 'bajo', 'ritmo']
 
 type Channel = { gain: GainNode; source: AudioBufferSourceNode | null; loading: boolean }
 
@@ -16,6 +16,8 @@ let master: GainNode
 const channels = new Map<TrackId, Channel>()
 let wanted: Record<TrackId, number> | null = null
 let audible = false
+/** Momento en que arrancó el tema. Una capa que se suma después entra por donde va la canción, no desde cero. */
+let songStart: number | null = null
 
 /** Hay que llamarla desde un toque: los navegadores no dejan sonar nada antes. */
 export const unlockAudio = () => {
@@ -67,7 +69,11 @@ const start = async (id: TrackId, ch: Channel) => {
   s.buffer = b
   s.loop = true
   s.connect(ch.gain)
-  s.start()
+  if (MUSIC.includes(id)) {
+    const at = ctx.currentTime + 0.05
+    songStart ??= at
+    s.start(at, (at - songStart) % b.duration)
+  } else s.start()
   ch.source = s
 }
 

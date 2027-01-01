@@ -6,7 +6,8 @@ import { advance, light, snuff, type SessionEvent } from '../domain/session'
 const KEY = 'pabilo.v1'
 
 export const TRACKS = [
-  'mecha', 'lluvia', 'mar', 'viento', 'grillos', 'marron', 'nubes', 'piano', 'cuencos', 'lofi',
+  'mecha', 'lluvia', 'mar', 'viento', 'grillos', 'marron',
+  'piano', 'campanitas', 'nubes', 'cuencos', 'teclas', 'bajo', 'ritmo',
 ] as const
 export type TrackId = (typeof TRACKS)[number]
 
@@ -35,6 +36,10 @@ export const parseState = (v: unknown): State => {
   for (const t of TRACKS) {
     const n = vols[t]
     if (typeof n === 'number' && n >= 0 && n <= 1) base.volumes[t] = n
+  }
+  // La pista «lofi» de la primera versión ahora son tres capas.
+  if (typeof vols.lofi === 'number' && vols.lofi > 0 && vols.lofi <= 1) {
+    for (const t of ['teclas', 'bajo', 'ritmo'] as const) if (vols[t] === undefined) base.volumes[t] = vols.lofi
   }
   const every = s.phraseEveryMin
   return {
