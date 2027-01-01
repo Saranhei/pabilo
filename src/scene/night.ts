@@ -67,7 +67,7 @@ vec3 sky(vec2 uv){
     for (int i = 0; i < 7; i++) { float fi = float(i); vec2 o = vec2(h1(fi + 2.), h1(fi + 9.)) * 1.5 - .75; float s = .07 + .13 * h1(fi + 5.);
       float e = length(sp - o * .8) / s; pits += smoothstep(1.15, .95, e) * smoothstep(.6, 1., e) * .07 - smoothstep(.95, .4, e) * .09; }
     vec3 face = uMoonColor * (1. - seas * .3 + pits + (fbm(sp * 11.) - .5) * .2);
-    c = mix(c, mix(c * .55 + vec3(.03, .035, .05), face, lit), smoothstep(1.03, .97, r) * (1. - uRain * .9));
+    c = mix(c, mix(vec3(.085, .105, .19) + uMoonColor * .02, face, lit), smoothstep(1.03, .97, r) * (1. - uRain * .9));
   }
   c += uMoonColor * (.34 * exp(-max(r - 1., 0.) * 1.5) + .1 * exp(-max(r - 1., 0.) * .32)) * step(1., r) * lightOfMoon * (1. - uRain * .75);
 
