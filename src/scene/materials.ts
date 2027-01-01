@@ -124,6 +124,9 @@ export const flameMaterial = () =>
       }`,
   })
 
+/** Cuánta llama hay. La cera deja pasar luz: sin esto, el lado que no mira a la llama queda negro. */
+export const moldGlow = { value: 0 }
+
 /** Cera de los moldecitos: tiñe solo las partes blancas del modelo, así los ojos y las manchas no cambian. */
 export const moldMaterial = (color = '#ffffff') => {
   const m = new THREE.MeshPhysicalMaterial({
@@ -132,6 +135,9 @@ export const moldMaterial = (color = '#ffffff') => {
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>',
       'diffuseColor.rgb = mix(vColor.rgb, diffuseColor.rgb, step(.995, min(vColor.r, min(vColor.g, vColor.b))));')
+      .replace('#include <common>', '#include <common>\nuniform float uMoldGlow;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vec3(.42, .27, .16) * uMoldGlow;')
+    s.uniforms.uMoldGlow = moldGlow
   }
   m.customProgramCacheKey = () => 'molde'
   return m

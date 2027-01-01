@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { SCENTS, TINTS } from '../domain/catalog'
 import type { Candle } from '../domain/candle'
 import { Builder, ball, tube } from './builder'
-import { driedMaterial, flameMaterial, glassMaterial, moldMaterial, setWax, waxMaterial, waxUniforms } from './materials'
+import { driedMaterial, flameMaterial, glassMaterial, moldGlow, moldMaterial, setWax, waxMaterial, waxUniforms } from './materials'
 import { drawEngraving, drawFlag, drawLabel } from './paper'
 import { stickerUrl } from './stickers'
 import { innerRadius, JAR_SHAPES, jarGeometry, patchGeometry, sweep, type JarShape } from './surface'
@@ -311,7 +311,7 @@ export class CandleModel {
     this.light.intensity = 5.2 * life * flicker
     this.flamePosition(this.light.position)
     this.light.position.y += 0.16
-    this.uniforms.uGlow.value = life * flicker
+    this.uniforms.uGlow.value = moldGlow.value = life * flicker
     this.uniforms.uPool.value = this.surfaceRadius * (0.3 + 0.42 * smooth(this.progress / 1500, 0, 0.12)) * life
     const engraving = this.extras.getObjectByName('grabado') as THREE.Mesh | undefined
     if (engraving) (engraving.material as THREE.MeshStandardMaterial).opacity = 1 - 0.35 * life
