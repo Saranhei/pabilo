@@ -1,7 +1,7 @@
 /** Estado de la app: velas y ajustes, guardados en este navegador. No hay servidor ni cuentas. */
 import { useSyncExternalStore } from 'react'
 import { LIMITS, parseCandles, type Candle } from '../domain/candle'
-import { advance, light, shortenRest, snuff, type SessionEvent } from '../domain/session'
+import { advance, comeBack, leave, light, shortenRest, snuff, type SessionEvent } from '../domain/session'
 
 const KEY = 'pabilo.v1'
 
@@ -114,6 +114,13 @@ export const actions = {
     mapCandles((c) => (c.id === id ? { ...c, session: snuff(c.session, c.plan, now) } : c)),
   shortenRest: (id: string) =>
     mapCandles((c) => (c.id === id ? { ...c, session: shortenRest(c.session, c.plan) } : c)),
+  /** Salió de la ventana o volvió. Solo importa si arde una vela en modo compromiso. */
+  presence: (here: boolean, now: number) => {
+    const c = state.candles.find((q) => q.plan.strict && q.session.phase === 'encendida')
+    if (!c) return
+    const session = here ? comeBack(c.session, now) : leave(c.session, c.plan, now)
+    if (session !== c.session) mapCandles((q) => (q.id === c.id ? { ...q, session } : q))
+  },
   tick: (now: number): { candle: Candle; event: SessionEvent }[] => {
     const happened: { candle: Candle; event: SessionEvent }[] = []
     const candles = state.candles.map((c) => {

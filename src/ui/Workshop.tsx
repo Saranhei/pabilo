@@ -4,15 +4,17 @@ import {
   BOTANICALS, FONTS, JARS, keysOf, LABEL_COLORS, LABELS, MAX_SCENTS, MOLDS, SCENTS, STICKERS, TINTS, TOP_TEXTS,
   WAX_COLORS, WAX_STYLES, type BotanicalId, type JarId, type MoldId, type ScentId, type StickerId,
 } from '../domain/catalog'
-import { LIMITS, newId, type Candle } from '../domain/candle'
+import { LIMITS, newCandle, newId, type Candle } from '../domain/candle'
+import { lookOf, PRESETS, type Look, type PresetId } from '../domain/presets'
 import { burnedMs, duration, pomodorosTotal, totalWithRests } from '../domain/session'
 import { JAR_SHAPES } from '../scene/surface'
 import { stickerUrl } from '../scene/stickers'
-import { jarThumb, scentThumb, topperThumb } from '../scene/thumbs'
+import { candleThumb, jarThumb, scentThumb, topperThumb } from '../scene/thumbs'
 import { Choice, Pick, Stepper, Swatches, Thumb } from './bits'
 import { usePromise } from './hooks'
 
 const TABS = {
+  listas: 'Ya armadas',
   frasco: 'Frasco', cera: 'Cera', moldes: 'Moldecitos', botanica: 'Flores y frutas', etiqueta: 'Etiqueta',
   stickers: 'Stickers', esencia: 'Esencias', proposito: 'Propósito',
 } as const
@@ -27,6 +29,7 @@ type Props = {
   select: (id: string | null) => void
   frontAngle: () => number
   needsPurpose: boolean
+  isNew: boolean
 }
 
 /** Reparte los adornos nuevos en espiral, para que no caigan uno encima del otro. */
@@ -41,7 +44,7 @@ const freeSpot = (c: Candle) => {
   return { x: 0.5, z: 0.3 }
 }
 
-export const Workshop = ({ candle, change, tab, setTab, select, frontAngle, needsPurpose }: Props) => {
+export const Workshop = ({ candle, change, tab, setTab, select, frontAngle, needsPurpose, isNew }: Props) => {
   const [moldColor, setMoldColor] = useState('#f3e6cc')
   const addTopper = (kind: MoldId | BotanicalId, color: string | null) => {
     if (candle.toppers.length >= LIMITS.toppers) return
@@ -62,12 +65,21 @@ export const Workshop = ({ candle, change, tab, setTab, select, frontAngle, need
     })
     select(id)
   }
+  // Lo que había antes de probar las ya armadas, para poder volver.
+  const [mine, setMine] = useState<Look | null>(null)
+  const [chosen, setChosen] = useState<PresetId | null>(null)
+  const usePreset = (id: PresetId) => {
+    if (!chosen) setMine(pickLook(candle))
+    setChosen(id)
+    change(lookOf(id))
+    select(null)
+  }
   const fullTop = candle.toppers.length >= LIMITS.toppers
 
   return (
     <section className="taller" aria-label="Taller">
       <nav className="pestanas" aria-label="Partes de la vela">
-        {keysOf(TABS).map((t) => (
+        {keysOf(TABS).filter((t) => isNew || t !== 'listas').map((t) => (
           <button key={t} type="button" aria-current={t === tab ? 'true' : undefined} onClick={(e) => {
             setTab(t)
             e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
@@ -75,6 +87,17 @@ export const Workshop = ({ candle, change, tab, setTab, select, frontAngle, need
         ))}
       </nav>
       <div className="mesa" key={tab}>
+        {tab === 'listas' && <>
+          <PurposeField candle={candle} change={change} needsPurpose={needsPurpose} />
+          <div className="piezas velas">{PRESETS.map((id) => <PresetPick key={id} id={id} on={chosen === id} onClick={() => usePreset(id)} />)}</div>
+          {mine && <button type="button" className="texto volver" onClick={() => { change(mine); setMine(null); setChosen(null) }}>Volver a la que estaba armando</button>}
+          <p className="ayuda">
+            Dura {duration(candle.plan.totalMin)}, en pomodoros de {duration(candle.plan.focusMin)}.{' '}
+            <button type="button" className="enlace" onClick={() => setTab('proposito')}>Cambiar tiempos</button>
+          </p>
+          <StrictToggle candle={candle} change={change} />
+        </>}
+
         {tab === 'frasco' && <>
           <div className="piezas">{keysOf(JARS).map((j) => <JarPick key={j} id={j} candle={candle} change={change} />)}</div>
           <Swatches2 candle={candle} change={change} />
@@ -168,16 +191,19 @@ const ScentPick = ({ id, candle, change }: { id: ScentId; candle: Candle; change
   return <Pick name={SCENTS[id].name} on={on} disabled={!on && candle.scents.length >= MAX_SCENTS} onClick={toggle}><Thumb src={src} /></Pick>
 }
 
-const PRESETS = [25, 50, 100, 200, 300]
+const pickLook = ({ jar, tint, wax, toppers, stickers, label, topText, scents }: Candle): Look =>
+  ({ jar, tint, wax, toppers, stickers, label, topText, scents })
 
-const PurposeTab = ({ candle, change, needsPurpose }: { candle: Candle; change: Change; needsPurpose: boolean }) => {
-  const { plan, session } = candle
-  const set = (patch: Partial<Candle['plan']>) => change({ plan: { ...plan, ...patch } })
-  // Una vela empezada no puede durar menos de lo que ya ardió.
-  const minTotal = Math.max(LIMITS.total[0], Math.ceil(burnedMs(session, plan, Date.now()) / 60_000) + 1)
-  const pomodoros = pomodorosTotal(session, plan)
-  return (
-    <>
+/** La muestra lleva su nombre en la etiqueta; al elegirla, ahí va el propósito. */
+const SAMPLES = new Map(PRESETS.map((id) => [id, { ...newCandle(0), id: `muestra-${PRESETS.indexOf(id)}`, purpose: id, ...lookOf(id) }]))
+
+const PresetPick = ({ id, on, onClick }: { id: PresetId; on: boolean; onClick: () => void }) => {
+  const src = usePromise(() => candleThumb(SAMPLES.get(id)!), id)
+  return <Pick name={id} on={on} onClick={onClick}><Thumb src={src} /></Pick>
+}
+
+const PurposeField = ({ candle, change, needsPurpose }: { candle: Candle; change: Change; needsPurpose: boolean }) => (
+  <>
       <label className="campo">
         ¿Para qué es esta vela?
         <input
@@ -187,9 +213,33 @@ const PurposeTab = ({ candle, change, needsPurpose }: { candle: Candle; change: 
         />
       </label>
       {needsPurpose && <p id="falta" className="falta" role="alert">Escribí un propósito para poder encenderla.</p>}
+  </>
+)
+
+const StrictToggle = ({ candle, change }: { candle: Candle; change: Change }) => (
+  <div>
+    <label className="tilde">
+      <input type="checkbox" checked={candle.plan.strict} onChange={(e) => change({ plan: { ...candle.plan, strict: e.target.checked } })} />
+      Modo compromiso
+    </label>
+    <p className="ayuda">Si salís de la ventana o de la app, la vela se apaga. Tenés 5 segundos para volver, y lo que ya ardió no se pierde.</p>
+  </div>
+)
+
+const TIMES = [25, 50, 100, 200, 300]
+
+const PurposeTab = ({ candle, change, needsPurpose }: { candle: Candle; change: Change; needsPurpose: boolean }) => {
+  const { plan, session } = candle
+  const set = (patch: Partial<Candle['plan']>) => change({ plan: { ...plan, ...patch } })
+  // Una vela empezada no puede durar menos de lo que ya ardió.
+  const minTotal = Math.max(LIMITS.total[0], Math.ceil(burnedMs(session, plan, Date.now()) / 60_000) + 1)
+  const pomodoros = pomodorosTotal(session, plan)
+  return (
+    <>
+      <PurposeField candle={candle} change={change} needsPurpose={needsPurpose} />
       <Stepper label="Tiempo total" value={plan.totalMin} step={plan.totalMin >= 300 ? 30 : plan.totalMin >= 60 ? 10 : 5} min={minTotal} max={LIMITS.total[1]} show={duration} onChange={(totalMin) => set({ totalMin })} />
       <div className="atajos">
-        {PRESETS.filter((m) => m >= minTotal).map((m) => <button key={m} type="button" className="texto" aria-pressed={m === plan.totalMin} onClick={() => set({ totalMin: m })}>{duration(m)}</button>)}
+        {TIMES.filter((m) => m >= minTotal).map((m) => <button key={m} type="button" className="texto" aria-pressed={m === plan.totalMin} onClick={() => set({ totalMin: m })}>{duration(m)}</button>)}
       </div>
       <p className="ayuda">{pomodoros === 1 ? 'Es un solo pomodoro.' : `Son ${pomodoros} pomodoros. Con los descansos, ${duration(totalWithRests(plan))} de punta a punta.`}</p>
       <Stepper label="Cada pomodoro" value={plan.focusMin} step={5} min={LIMITS.focus[0]} max={LIMITS.focus[1]} show={duration} onChange={(focusMin) => set({ focusMin })} />
@@ -203,6 +253,7 @@ const PurposeTab = ({ candle, change, needsPurpose }: { candle: Candle; change: 
         <Stepper label="Toca cada" value={plan.longEvery} step={1} min={LIMITS.longEvery[0]} max={LIMITS.longEvery[1]} show={(n) => `${n} pomodoros`} onChange={(longEvery) => set({ longEvery })} />
       </>}
       <p className="ayuda">Cuando termina un pomodoro la mecha se apaga sola, y no vuelve a prender hasta que pase el descanso.</p>
+      <StrictToggle candle={candle} change={change} />
     </>
   )
 }

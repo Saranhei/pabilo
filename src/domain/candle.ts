@@ -61,7 +61,7 @@ export const newCandle = (now: number): Candle => ({
   label: { design: 'botica', color: '#ecdcb8', font: 'imprenta' },
   topText: 'nada',
   scents: [],
-  plan: { totalMin: 100, focusMin: 25, restMin: 5, longRestMin: 15, longEvery: 0 },
+  plan: { totalMin: 100, focusMin: 25, restMin: 5, longRestMin: 15, longEvery: 0, strict: false },
   session: newSession(),
 })
 
@@ -115,6 +115,7 @@ const parsePlan = (v: unknown, base: Plan): Plan => {
     restMin: int(r.restMin, LIMITS.rest, base.restMin),
     longRestMin: int(r.longRestMin, LIMITS.longRest, base.longRestMin),
     longEvery: r.longEvery === 0 ? 0 : int(r.longEvery, LIMITS.longEvery, base.longEvery),
+    strict: r.strict === true,
   }
 }
 
@@ -127,10 +128,10 @@ const parseSession = (v: unknown, plan: Plan): Session => {
     burnedMs: num(v.burnedMs, 0, max, 0),
     partialMs: num(v.partialMs, 0, plan.focusMin * 60_000, 0),
     pomodoros: Math.round(num(v.pomodoros, 0, 10_000, 0)),
-    litAt: null, restEndsAt: null, longRest: false, doneAt: null,
+    litAt: null, restEndsAt: null, longRest: false, doneAt: null, leftAt: null, abandoned: v.abandoned === true,
   }
   // Cada fase necesita su hora. Si falta, la vela queda apagada y no se pierde lo hecho.
-  if (v.phase === 'encendida' && time(v.litAt)) return { ...s, phase: 'encendida', litAt: time(v.litAt) }
+  if (v.phase === 'encendida' && time(v.litAt)) return { ...s, phase: 'encendida', litAt: time(v.litAt), leftAt: time(v.leftAt) }
   if (v.phase === 'descanso' && time(v.restEndsAt)) {
     // Las velas guardadas antes de este dato lo deducen del plan.
     const longRest = typeof v.longRest === 'boolean' ? v.longRest : isLongRest(s.pomodoros, plan)

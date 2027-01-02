@@ -101,6 +101,15 @@ button:disabled { cursor: default; }
 .pieza:disabled { opacity: 0.4; }
 @media (hover: hover) { .pieza:hover:not(:disabled, [aria-pressed='true']) { background: var(--vino-claro); } }
 
+.velas { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.velas .pieza img, .velas .foto-vacia { width: 106px; height: 112px; margin-top: -8px; }
+.volver { align-self: flex-start; }
+@media (max-width: 859px) and (orientation: portrait) {
+  .velas { display: flex; overflow-x: auto; margin-inline: -1.1rem; padding: 0.2rem 1.1rem 0.5rem; scroll-snap-type: x proximity; scroll-padding-inline: 1.1rem; }
+  .velas .pieza { flex: 0 0 97px; scroll-snap-align: start; }
+}
+.enlace { text-decoration: underline; text-underline-offset: 3px; color: var(--papel); padding: 0.3rem 0; }
+
 legend, .campo, .hoja h3 { font-size: 1.05rem; margin-bottom: 0.45rem; padding: 0; }
 .colores, .opciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .colores legend, .opciones legend { float: left; width: 100%; }

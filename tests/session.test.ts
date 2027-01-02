@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  advance, burnedMs, canLight, clock, duration, light, newSession, pomodorosTotal, progress, remainingMs, shortenRest, snuff, totalWithRests, type Plan,
+  advance, burnedMs, comeBack, GRACE_MS, leave, canLight, clock, duration, light, newSession, pomodorosTotal, progress, remainingMs, shortenRest, snuff, totalWithRests, type Plan,
 } from '../src/domain/session'
 
 const MIN = 60_000
 const T0 = 1_800_000_000_000
-const plan: Plan = { totalMin: 60, focusMin: 25, restMin: 5, longRestMin: 15, longEvery: 2 }
+const plan: Plan = { totalMin: 60, focusMin: 25, restMin: 5, longRestMin: 15, longEvery: 2, strict: false }
 
 describe('reloj de la vela', () => {
   it('gasta cera solo mientras está encendida', () => {
@@ -65,7 +65,7 @@ describe('reloj de la vela', () => {
 })
 
 describe('descanso largo', () => {
-  const short: Plan = { totalMin: 25, focusMin: 5, restMin: 1, longRestMin: 15, longEvery: 0 }
+  const short: Plan = { totalMin: 25, focusMin: 5, restMin: 1, longRestMin: 15, longEvery: 0, strict: false }
 
   /** Corre la vela entera, encendiendo apenas se puede, y devuelve los minutos de cada descanso. */
   const rests = (p: Plan) => {
@@ -101,5 +101,37 @@ describe('descanso largo', () => {
     const cut = shortenRest(s, p)
     expect(shortenRest(cut, p)).toBe(cut)
     expect(advance(cut, p, T0).events).toEqual(['descansoListo'])
+  })
+})
+
+describe('modo compromiso', () => {
+  const strict: Plan = { ...plan, strict: true }
+  const lit = light(newSession(), T0)
+
+  it('salir la apaga al vencer el margen, y guarda lo que ardió hasta ahí', () => {
+    const out = leave(lit, strict, T0 + 10 * MIN)
+    expect(advance(out, strict, T0 + 10 * MIN + GRACE_MS - 1).events).toEqual([])
+    // Aunque la app se entere una hora después, no cuenta el rato que no estuvo.
+    const { session, events } = advance(out, strict, T0 + 70 * MIN)
+    expect(events).toEqual(['abandonada'])
+    expect(session).toMatchObject({ phase: 'apagada', partialMs: 10 * MIN + GRACE_MS, pomodoros: 0, abandoned: true, leftAt: null })
+    expect(light(session, T0 + 71 * MIN).abandoned).toBe(false)
+  })
+
+  it('volver dentro del margen no la apaga, y volver tarde no la salva', () => {
+    const out = leave(lit, strict, T0 + MIN)
+    expect(advance(comeBack(out, T0 + MIN + 3000), strict, T0 + 2 * MIN).session.phase).toBe('encendida')
+    expect(comeBack(out, T0 + 2 * MIN)).toBe(out)
+  })
+
+  it('si el pomodoro terminaba dentro del margen, cuenta', () => {
+    const out = leave(lit, strict, T0 + 25 * MIN - 2000)
+    expect(advance(out, strict, T0 + 26 * MIN).events).toEqual(['pomodoro'])
+  })
+
+  it('sin el modo activado, o en el descanso, se puede salir tranquila', () => {
+    expect(leave(lit, plan, T0 + MIN)).toBe(lit)
+    const rest = advance(lit, strict, T0 + 25 * MIN).session
+    expect(leave(rest, strict, T0 + 26 * MIN)).toBe(rest)
   })
 })

@@ -19,6 +19,12 @@ export type JarShape = {
   fill: number // altura de la cera nueva
   label: { y: number; h: number; arc: number }
   outer: number[] // alturas del perfil
+  /** Cuánto de la cera es aprovechable para adornos, en los frascos con entradas. */
+  spread: number
+  /** Borde ondulado: cuánto sube o baja cada punto de arriba. */
+  wave?: (angle: number, y: number) => number
+  /** Lleva una cinta con moño a esta altura. */
+  ribbon?: number
   flat?: number // cantidad de caras, si tiene caras planas
 }
 
@@ -30,6 +36,24 @@ const octagon: Section = (a) => {
   return Math.cos(step / 2) / Math.cos(local)
 }
 const fluted: Section = (a) => 1 - 0.045 * (0.5 + 0.5 * Math.cos(30 * a)) ** 0.8
+
+/** Estrella de cinco puntas redondeadas, con una entrada al frente. */
+const star: Section = (a) => {
+  const valley = 0.64
+  const half = Math.PI / 5
+  const edge = (angle: number) => {
+    const t = Math.abs(((((angle + half * 2) % (half * 2)) + half * 2) % (half * 2)) - half)
+    return (valley * Math.sin(half)) / (valley * Math.sin(half - t) + Math.sin(t))
+  }
+  return [-0.14, -0.07, 0, 0.07, 0.14].reduce((sum, d) => sum + edge(a + d), 0) / 5
+}
+/** El papel no entra en los huecos de la estrella: va estirado de punta a punta. */
+const pentagon: Section = (a) => {
+  const step = (Math.PI * 2) / 5
+  const local = ((((a + step / 2) % step) + step) % step) - step / 2
+  return (Math.cos(step / 2) / Math.cos(local)) * 0.95
+}
+const petals: Section = (a) => 0.945 + 0.055 * Math.cos(8 * a)
 
 /** Interpolación cúbica monótona: curvas suaves sin que el vidrio se pase de los puntos pedidos. */
 const curve = (pts: [number, number][]) => {
@@ -63,7 +87,7 @@ const shape = ({ pts, ...s }: Spec): JarShape => {
   const section = s.section ?? round
   return {
     height, section, smoothSection: section, radius: curve(pts), kind: 'vidrio', wall: 0.05, base: 0.13,
-    fill: height - 0.42, outer: heights(height), ...s,
+    fill: height - 0.42, spread: 1, outer: heights(height), ...s,
   }
 }
 
@@ -93,6 +117,15 @@ export const JAR_SHAPES: Record<JarId, JarShape> = {
     pts: [[0.68, 0], [0.7, 0.04], [0.6, 0.08], [0.2, 0.17], [0.13, 0.3], [0.15, 0.46], [0.4, 0.6], [0.8, 0.84], [1.0, 1.2], [1.03, 1.55], [0.98, 2.0], [0.97, 2.12]],
     base: 0.72, fill: 1.74, label: { y: 1.4, h: 0.72, arc: 1.3 },
   }),
+  estrella: shape({
+    pts: [[1.02, 0], [1.12, 0.05], [1.17, 0.15], [1.17, 1.86]],
+    section: star, smoothSection: pentagon, spread: 0.72, label: { y: 0.92, h: 0.84, arc: 0.98 },
+  }),
+  bolsita: shape({
+    pts: [[0.62, 0], [0.84, 0.05], [1.0, 0.2], [1.13, 0.62], [1.1, 0.95], [0.94, 1.26], [0.7, 1.52], [0.63, 1.64], [0.72, 1.8], [0.98, 2.14]],
+    section: petals, smoothSection: round, fill: 1.12, spread: 0.92, ribbon: 1.64, label: { y: 0.66, h: 0.66, arc: 1.25 },
+    wave: (a, y) => 0.085 * Math.cos(8 * a) * Math.max(0, (y - 1.64) / 0.5) ** 2,
+  }),
   taza: shape({
     pts: [[0.64, 0], [0.68, 0.05], [0.7, 0.09], [0.9, 0.24], [1.03, 0.6], [1.06, 1.0], [1.06, 1.5]],
     kind: 'taza', wall: 0.085, fill: 1.3, label: { y: 0.86, h: 0.84, arc: 1.4 },
@@ -107,7 +140,7 @@ export const innerRadius = (j: JarShape, y: number) => j.radius(y) - j.wall
 const SEGMENTS = 128
 
 /** Une anillos [radio, altura] en una malla cerrada alrededor del eje. */
-export const sweep = (rings: [number, number][], section: Section, segments = SEGMENTS, flat = false) => {
+export const sweep = (rings: [number, number][], section: Section, segments = SEGMENTS, flat = false, wave?: JarShape['wave']) => {
   const pos: number[] = []
   const uv: number[] = []
   const index: number[] = []
@@ -115,7 +148,7 @@ export const sweep = (rings: [number, number][], section: Section, segments = SE
     for (let s = 0; s <= segments; s++) {
       const a = (s / segments) * Math.PI * 2 + Math.PI + (flat ? Math.PI / segments : 0)
       const f = r * section(a)
-      pos.push(Math.sin(a) * f, y, Math.cos(a) * f)
+      pos.push(Math.sin(a) * f, y + (wave?.(a, y) ?? 0), Math.cos(a) * f)
       uv.push(s / segments, i / (rings.length - 1))
     }
   })
@@ -163,7 +196,7 @@ export const jarGeometry = (j: JarShape) => {
   const rings: [number, number][] = [
     [0.0001, 0.01], ...out, ...rim, ...inner, [floor * 0.97, j.base - 0.02], [0.0001, j.base - 0.03],
   ]
-  return sweep(rings, j.section, j.flat ?? (j.section === fluted ? 240 : SEGMENTS), j.flat !== undefined)
+  return sweep(rings, j.section, j.flat ?? (j.section === fluted ? 240 : SEGMENTS), j.flat !== undefined, j.wave)
 }
 
 /** Un pedazo de papel que sigue la curva del frasco. */

@@ -1,5 +1,8 @@
 # Casos de uso
 
+## Lo más rápido: una vela ya armada
+El taller abre en **Ya armadas**: elegís una de las 15, escribís el propósito y tocás **Encender**. Se puede seguir retocando en las otras pestañas. Si estabas armando la tuya, **Volver a la que estaba armando** la recupera.
+
 ## Armar una vela (Taller)
 1. Elegís frasco, vidrio, cera, moldecitos, flores y frutas, etiqueta, stickers y esencias, en el orden que quieras.
 2. En **Propósito** escribís para qué es y cuánto tiempo total le dedicás. El propósito aparece en la etiqueta y, si querés, también arriba: en un banderín o grabado en la cera.
@@ -18,6 +21,13 @@
 - En **Sonidos** mezclás ambiente y música. Las músicas son capas del mismo tema: se suman de a una y se acoplan.
 - **Apagar un rato** pausa sin perder nada. Se puede volver a encender enseguida: no es un descanso.
 - Arde una sola vela por vez. Encender otra apaga la primera y guarda su tiempo.
+
+## Modo compromiso
+Se activa por vela, con una tilde en el taller. Mientras arde, salir la apaga: cambiar de pestaña o de programa, minimizar, bloquear el celular o pasar a otra app.
+- Hay 5 segundos para volver, así un clic afuera sin querer no cuenta.
+- Lo que ya ardió queda guardado. El rato que no estuviste no suma.
+- En el descanso se puede salir.
+- No sirve si estudiás en otra ventana de la misma computadora: mirar esa ventana también es salir.
 
 ## Descansar
 - Al terminar el pomodoro suena «pim, pim, pum», la llama se va apagando de a poco y la app propone algo para hacer lejos de la pantalla.

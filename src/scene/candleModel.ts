@@ -88,7 +88,7 @@ export class CandleModel {
       return true
     }
     const done = candle.session.phase === 'terminada' // el sello se queda aunque la mires llena
-    const jar = changed('jar', [candle.jar, candle.tint])
+    const jar = changed('jar', [candle.jar, candle.tint, JAR_SHAPES[candle.jar].ribbon ? candle.label.color : null])
     if (jar) this.buildJar(candle)
     if (changed('wax', candle.wax)) {
       setWax(this.uniforms, candle.wax)
@@ -120,6 +120,7 @@ export class CandleModel {
       back.renderOrder = 1
       front.renderOrder = 5
       this.jar.add(back, front)
+      if (this.shape.ribbon) this.jar.add(ribbon(this.shape, this.shape.ribbon, c.label.color))
       return
     }
     const metal = this.shape.kind === 'lata'
@@ -176,7 +177,7 @@ export class CandleModel {
     }
     if (c.topText === 'grabado') {
       const m = new THREE.MeshStandardMaterial({ map: texture(drawEngraving(c)), transparent: true, roughness: 0.8, depthWrite: false })
-      const disc = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.94, r * 1.94).rotateX(-Math.PI / 2), m)
+      const disc = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.94 * this.shape.spread, r * 1.94 * this.shape.spread).rotateX(-Math.PI / 2), m)
       disc.position.y = 0.006
       disc.receiveShadow = true
       disc.name = 'grabado'
@@ -243,8 +244,8 @@ export class CandleModel {
   private placeToppers(p: number) {
     const { toppers } = this.candle!
     const known = new Map(this.toppers.children.map((m) => [m.userData.topper as string, m as THREE.Mesh]))
-    const r = innerRadius(this.shape, this.level)
-    const shrink = r / innerRadius(this.shape, this.shape.fill)
+    const r = this.surfaceRadius
+    const shrink = innerRadius(this.shape, this.level) / innerRadius(this.shape, this.shape.fill)
     for (const t of toppers) {
       let mesh = known.get(t.id)
       if (!mesh) {
@@ -286,7 +287,7 @@ export class CandleModel {
     return this.jar.children
   }
   get surfaceRadius() {
-    return innerRadius(this.shape, this.level)
+    return innerRadius(this.shape, this.level) * this.shape.spread
   }
   flamePosition(out: THREE.Vector3) {
     return this.flame.getWorldPosition(out).setY(this.surface.getWorldPosition(new THREE.Vector3()).y + 0.3 * this.group.scale.y)
@@ -356,6 +357,22 @@ const paper = (g: THREE.BufferGeometry, map: THREE.Texture, back: string) => {
   }
   const mesh = new THREE.Mesh(g, m)
   mesh.castShadow = mesh.receiveShadow = true
+  return mesh
+}
+
+/** Cinta atada al cuello del frasco, con su moño adelante. */
+const ribbon = (j: JarShape, y: number, color: string) => {
+  const b = new Builder()
+  const r = j.radius(y) + 0.02
+  const z = r + 0.05
+  for (const dy of [-0.03, 0.03]) b.add(new THREE.TorusGeometry(r, 0.032, 10, 80).rotateX(Math.PI / 2), color, { at: [0, y + dy, 0] })
+  for (const s of [-1, 1]) {
+    b.add(new THREE.TorusGeometry(0.13, 0.034, 10, 30), color, { at: [s * 0.17, y + 0.03, z], rot: [0, 0, s * 0.3], scale: [1.25, 0.8, 1.3] })
+    b.add(tube([[0, y, z], [s * 0.1, y - 0.16, z + 0.09], [s * 0.2, y - 0.38, z + 0.2]], 0.03, 16, 8), color, { scale: [1, 1, 1] })
+  }
+  b.add(ball(), color, { at: [0, y, z + 0.01], scale: [0.062, 0.058, 0.05] })
+  const mesh = new THREE.Mesh(b.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }))
+  mesh.castShadow = true
   return mesh
 }
 

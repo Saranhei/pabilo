@@ -33,6 +33,7 @@ const phraseFor = (c: Candle, settings: Settings, now: number) => {
     const turn = Math.floor(pomodoroElapsed(s, plan, now) / (settings.phraseEveryMin * 60_000))
     return focusPhrase(seed + s.pomodoros * 5, turn, c.purpose, left)
   }
+  if (s.abandoned) return 'Te fuiste y se apagó. No pasa nada: volvé a empezar desde acá.'
   if (s.partialMs > 0) return 'La mecha te espera. Seguí cuando puedas.'
   return s.pomodoros > 0 ? 'Ya descansaste. ¿Encendemos de nuevo?' : 'Cuando quieras, encendela.'
 }
@@ -69,6 +70,7 @@ export const Burning = ({ candle, settings, onLight, onSnuff, onShorten, onEdit,
               {s.phase === 'descanso'
                 ? `${s.longRest ? `Descanso largo, de ${duration(plan.longRestMin)}.` : 'Toca descansar.'} Podés volver a encenderla a las ${hour(s.restEndsAt!)}.`
                 : `Le ${Math.ceil(left / 60_000) === 1 ? 'queda' : 'quedan'} ${duration(Math.ceil(left / 60_000))} de cera.`}
+              {plan.strict && s.phase !== 'descanso' && ' Modo compromiso: si salís, se apaga.'}
             </p>
             <div className="acciones">
               {s.phase === 'encendida'

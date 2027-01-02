@@ -81,6 +81,32 @@ const daisy = (b: Builder, n: number, petalColor: string, centerColor: string, r
   b.add(ball(), centerColor, { at: [0, 0.045, 0], scale: [r * 0.33, domed, r * 0.33] })
 }
 
+const leaf = (l: number, w: number, fold = 0.25) => {
+  const g = new THREE.PlaneGeometry(1, 1, 6, 10)
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i) + 0.5
+    const x = p.getX(i) * 2 * w * Math.sin(Math.PI * t ** 0.8) ** 0.8
+    p.setXYZ(i, x, Math.abs(x) * fold + Math.sin(t * 2.6) * l * 0.12, -t * l)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+/** Loto: pétalos en punta, cóncavos, cada vuelta más parada que la anterior. */
+const lotus = (b: Builder, outer: string, inner: string, size: number) => {
+  const layers: [count: number, tilt: number, length: number, width: number][] = [[9, 0.28, 0.26, 0.07], [8, 0.68, 0.24, 0.068], [7, 1.02, 0.2, 0.058]]
+  layers.forEach(([n, tilt, l, w], k) => {
+    for (let i = 0; i < n; i++) {
+      b.group({ rot: [0, ((i + (k % 2) / 2) / n) * TAU, 0] }, () =>
+        b.add(leaf(l * size, w * size, 0.55), k === 2 ? inner : outer, { at: [0, 0.02 * size + k * 0.012, -0.02 * size], rot: [tilt, 0, 0] }))
+    }
+  })
+  b.add(new THREE.CylinderGeometry(0.045, 0.03, 0.06, 16), '#e3b53f', { at: [0, 0.07 * size, 0], scale: size })
+}
+
+const DARK = '#3a2420'
+
 const MOLD_MAKERS: Record<MoldId, (b: Builder) => void> = {
   corazon: (b) => void b.add(slab(heart(0.0125), 0.05, 0.05), W),
   estrella: (b) => void b.add(slab(star(5, 0.22, 0.105), 0.03, 0.055), W),
@@ -164,18 +190,88 @@ const MOLD_MAKERS: Record<MoldId, (b: Builder) => void> = {
       b.add(ball(), W, { at: [x, 0.05, z], scale: [r, r * 0.8, r] })
     }
   },
-}
-
-const leaf = (l: number, w: number, fold = 0.25) => {
-  const g = new THREE.PlaneGeometry(1, 1, 6, 10)
-  const p = g.getAttribute('position')
-  for (let i = 0; i < p.count; i++) {
-    const t = p.getY(i) + 0.5
-    const x = p.getX(i) * 2 * w * Math.sin(Math.PI * t ** 0.8) ** 0.8
-    p.setXYZ(i, x, Math.abs(x) * fold + Math.sin(t * 2.6) * l * 0.12, -t * l)
-  }
-  g.computeVertexNormals()
-  return g
+  sol: (b) => {
+    for (let i = 0; i < 12; i++) {
+      b.group({ rot: [0, (i / 12) * TAU, 0] }, () =>
+        b.add(new THREE.ConeGeometry(0.036, i % 2 ? 0.085 : 0.12, 10), W, { at: [0, 0.045, -0.185], rot: [-Math.PI / 2, 0, 0], scale: [1, 1, 0.8] }))
+    }
+    b.add(ball(28, 16), W, { at: [0, 0.055, 0], scale: [0.16, 0.075, 0.16] })
+    for (const x of [-0.055, 0.055]) {
+      b.add(ball(10, 8), DARK, { at: [x, 0.123, -0.02], scale: [0.014, 0.01, 0.018] })
+      b.add(ball(10, 8), '#e08a70', { at: [x * 1.75, 0.103, 0.03], scale: [0.022, 0.01, 0.015] })
+    }
+    b.add(tube([[-0.045, 0.118, 0.035], [0, 0.117, 0.065], [0.045, 0.118, 0.035]], 0.008, 12, 6), DARK)
+  },
+  loto: (b) => lotus(b, W, '#fff1e0', 1),
+  nenufar: (b) => {
+    const pad = new THREE.CylinderGeometry(0.25, 0.235, 0.03, 48, 1, false, 0.5, TAU - 0.55)
+    b.add(pad, W, { at: [0, 0.02, 0] })
+    b.add(new THREE.TorusGeometry(0.245, 0.014, 8, 48, TAU - 0.55), W, { at: [0, 0.036, 0], rot: [Math.PI / 2, 0, -Math.PI / 2 + 0.5 + 0.55] })
+    for (let i = 0; i < 9; i++) {
+      const a = 0.75 + (i / 8) * (TAU - 1.05)
+      b.add(tube([[0, 0.036, 0], [Math.sin(a) * 0.12, 0.039, Math.cos(a) * 0.12], [Math.sin(a) * 0.23, 0.036, Math.cos(a) * 0.23]], 0.006, 8, 5), W)
+    }
+    b.group({ at: [-0.05, 0.03, -0.06] }, () => lotus(b, '#f0a9ba', '#f8d3d8', 0.58))
+  },
+  sapito: (b) => {
+    b.add(ball(), W, { at: [0, 0.085, -0.04], scale: [0.14, 0.085, 0.15] })
+    b.add(ball(), W, { at: [0, 0.11, 0.07], scale: [0.125, 0.075, 0.1] })
+    for (const x of [-1, 1]) {
+      b.add(ball(), W, { at: [x * 0.135, 0.06, -0.09], rot: [0, x * -0.5, 0], scale: [0.055, 0.055, 0.11] })
+      b.add(ball(), W, { at: [x * 0.17, 0.02, 0.03], rot: [0, x * 0.6, 0], scale: [0.032, 0.018, 0.075] })
+      b.add(ball(), W, { at: [x * 0.095, 0.03, 0.14], scale: [0.03, 0.035, 0.045] })
+      b.add(ball(), W, { at: [x * 0.07, 0.175, 0.06], scale: 0.042 })
+      b.add(ball(), '#fdf3dc', { at: [x * 0.073, 0.192, 0.078], scale: 0.032 })
+      b.add(ball(), DARK, { at: [x * 0.075, 0.207, 0.093], scale: 0.018 })
+      b.add(ball(10, 8), '#e58f86', { at: [x * 0.085, 0.13, 0.13], scale: [0.018, 0.012, 0.015] })
+    }
+    b.add(tube([[-0.06, 0.135, 0.148], [0, 0.118, 0.172], [0.06, 0.135, 0.148]], 0.007, 12, 6), DARK)
+  },
+  luciernaga: (b) => {
+    // La colita brilla: su color pasa de 1, así se ve encendida aun en la sombra.
+    const glow = new THREE.Color('#e6ff5c').multiplyScalar(1.7)
+    b.add(ball(), glow, { at: [0, 0.07, -0.12], scale: [0.07, 0.062, 0.1] })
+    for (const z of [-0.08, -0.125, -0.165]) b.add(new THREE.TorusGeometry(0.066, 0.007, 6, 24), '#a8b53a', { at: [0, 0.07, z], scale: [1 - Math.abs(z + 0.11) * 3, 0.9 - Math.abs(z + 0.11) * 3, 1] })
+    b.add(ball(), '#5a3a34', { at: [0, 0.075, 0.02], scale: [0.062, 0.055, 0.075] })
+    b.add(ball(), '#3a2726', { at: [0, 0.08, 0.11], scale: [0.05, 0.045, 0.045] })
+    for (const x of [-1, 1]) {
+      b.add(ball(16, 10), W, { at: [x * 0.13, 0.1, -0.055], rot: [0, x * 0.75, x * 0.2], scale: [0.062, 0.012, 0.15] })
+      b.add(ball(10, 8), '#fdf3dc', { at: [x * 0.026, 0.105, 0.138], scale: 0.016 })
+      b.add(tube([[x * 0.02, 0.1, 0.14], [x * 0.05, 0.14, 0.18], [x * 0.09, 0.13, 0.22]], 0.006, 10, 5), '#3a2726')
+    }
+  },
+  estrellaMar: (b) => {
+    const s = outline(Array.from({ length: 20 }, (_, i): [number, number] => {
+      const a = (i / 20) * TAU
+      const r = [0.24, 0.17, 0.1, 0.17][i % 4]
+      const turn = i % 4 === 1 ? -0.13 : i % 4 === 3 ? 0.13 : 0
+      return [Math.sin(a + turn) * r, Math.cos(a + turn) * r]
+    }), true)
+    b.add(slab(s, 0.012, 0.032, 12), W)
+    b.add(ball(), W, { at: [0, 0.05, 0], scale: [0.1, 0.05, 0.1] })
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU
+      for (let k = 0; k < 6; k++) {
+        const r = 0.03 + k * 0.036
+        b.add(ball(8, 6), '#fbe6c8', { at: [Math.sin(a) * r, 0.103 - k * 0.0055, -Math.cos(a) * r], scale: 0.0145 - k * 0.0012 })
+      }
+    }
+  },
+  caballito: (b) => {
+    // Acostado de perfil: una fila de bolitas que engorda en la panza y termina en la cola enrulada.
+    const spine = new THREE.CatmullRomCurve3([[-0.02, -0.17], [0.05, -0.13], [0.055, -0.05], [0.02, 0.03], [0.02, 0.11], [0.07, 0.18], [0.055, 0.25], [-0.015, 0.255], [-0.035, 0.205], [0.005, 0.19]].map(([x, z]) => new THREE.Vector3(x, 0, z)))
+    for (let i = 0; i <= 46; i++) {
+      const t = i / 46
+      const r = t < 0.12 ? 0.055 : 0.02 + 0.055 * Math.exp(-(((t - 0.33) / 0.16) ** 2)) + 0.02 * (1 - t)
+      const p = spine.getPoint(t)
+      b.add(ball(12, 9), W, { at: [p.x, 0.055, p.z], scale: [r, r * 0.8 * (i % 2 ? 1 : 1.07), r] })
+    }
+    b.add(tube([[-0.04, 0.055, -0.165], [-0.09, 0.052, -0.145], [-0.135, 0.05, -0.135]], 0.02, 10, 9), W)
+    b.add(ball(), W, { at: [-0.135, 0.05, -0.135], scale: [0.018, 0.026, 0.028] })
+    for (const [x, z, a] of [[0, -0.235, 0], [0.04, -0.222, 0.5], [-0.035, -0.222, -0.45]]) b.add(new THREE.ConeGeometry(0.016, 0.05, 8), W, { at: [x, 0.055, z], rot: [-Math.PI / 2, 0, -a] })
+    b.add(slab(outline([[0, 0.05], [0.075, 0.075], [0.06, 0.02], [0.085, -0.01], [0.05, -0.04], [0, -0.05]], true), 0.008, 0.01), W, { at: [0.095, 0.035, -0.03] })
+    b.add(ball(10, 8), DARK, { at: [-0.018, 0.1, -0.175], scale: 0.014 })
+  },
 }
 
 /** Rodaja cítrica seca: cáscara, parte blanca y gajos translúcidos. */

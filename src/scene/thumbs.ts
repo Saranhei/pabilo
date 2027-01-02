@@ -42,10 +42,12 @@ class Studio {
 
 let studio: Studio | null = null
 const cache = new Map<string, Promise<string>>()
-const queue: (() => void)[] = []
+/** Las piezas sueltas salen enseguida y pasan antes que las velas enteras, que tardan más. */
+const pieces: (() => void)[] = []
+const candles: (() => void)[] = []
 let working = false
 const work = () => {
-  const job = queue.shift()
+  const job = pieces.shift() ?? candles.shift()
   if (!job) return void (working = false)
   working = true
   job()
@@ -56,7 +58,7 @@ const photo = (key: string, make: () => Shot) => {
   let p = cache.get(key)
   if (!p) {
     p = new Promise((resolve) => {
-      queue.push(() => resolve((studio ??= new Studio()).shoot(make())))
+      ;(key.startsWith('vela:') ? candles : pieces).push(() => resolve((studio ??= new Studio()).shoot(make())))
       if (!working) {
         working = true
         setTimeout(work, 60)
@@ -73,7 +75,7 @@ export const jarThumb = (jar: JarId, tint: TintId) =>
     const m = new CandleModel()
     m.update({ ...base, jar, tint, label: { ...base.label, design: 'ninguna' } }, 1)
     m.showOnlyJar()
-    return { object: m.group, height: m.shape.kind === 'taza' ? 3.5 : 3.05, center: m.shape.height / 2, pitch: 0.3, w: 200, h: 200, done: () => m.dispose() }
+    return { object: m.group, height: m.shape.kind === 'taza' ? 3.5 : m.shape.spread < 0.8 ? 3.3 : 3.05, center: m.shape.height / 2, pitch: 0.3, w: 200, h: 200, done: () => m.dispose() }
   })
 
 export const topperThumb = (kind: MoldId | BotanicalId, color: string | null) =>

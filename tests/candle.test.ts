@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LIMITS, newCandle, parseCandle, parseCandles } from '../src/domain/candle'
+import { lookOf, PRESETS } from '../src/domain/presets'
 import { focusPhrase, PHRASE_COUNTS } from '../src/domain/phrases'
 
 describe('validación de velas que vienen de afuera', () => {
@@ -51,4 +52,12 @@ it('una vela guardada en pleno descanso largo por una versión anterior se recon
   const c = parseCandle({ plan, session: { phase: 'descanso', pomodoros: 4, burnedMs: 1_200_000, restEndsAt: 1_800_000_000_000 } })!
   expect(c.session.longRest).toBe(true)
   expect(parseCandle({ plan: { ...plan, longEvery: 0 } })!.plan.longEvery).toBe(0)
+})
+
+it('las velas ya armadas son válidas: la validación no les cambia nada', () => {
+  for (const id of PRESETS) {
+    const c = { ...newCandle(1_800_000_000_000), purpose: id, ...lookOf(id) }
+    expect(parseCandle(JSON.parse(JSON.stringify(c))), id).toEqual(c)
+    for (const t of c.toppers) expect(Math.hypot(t.x, t.z), `${id}: ${t.kind}`).toBeLessThanOrEqual(0.74)
+  }
 })

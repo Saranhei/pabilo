@@ -8,6 +8,8 @@ export const JARS = {
   octogonal: 'Octogonal',
   estriado: 'Estriado',
   copon: 'Copón',
+  estrella: 'Estrella',
+  bolsita: 'Bolsita de flor',
   taza: 'Taza',
   lata: 'Lata',
 } as const
@@ -51,6 +53,13 @@ export const MOLDS = {
   hongo: 'Hongo',
   mariposa: 'Mariposa',
   nube: 'Nube',
+  sol: 'Solcito',
+  loto: 'Loto',
+  nenufar: 'Nenúfar',
+  sapito: 'Sapito',
+  luciernaga: 'Bichito de luz',
+  estrellaMar: 'Estrella de mar',
+  caballito: 'Caballito de mar',
 } as const
 export type MoldId = keyof typeof MOLDS
 

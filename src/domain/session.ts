@@ -12,6 +12,7 @@ export type Plan = {
   restMin: number
   longRestMin: number
   longEvery: number // cada cuántos pomodoros toca el descanso largo; 0 = nunca
+  strict: boolean // modo compromiso: salir de la ventana apaga la vela
 }
 
 export type Session = {
@@ -23,12 +24,14 @@ export type Session = {
   restEndsAt: number | null
   longRest: boolean // el descanso actual es el largo
   doneAt: number | null
+  leftAt: number | null // modo compromiso: cuándo salió, si todavía no volvió
+  abandoned: boolean // se apagó porque salió
 }
 
-export type SessionEvent = 'pomodoro' | 'descansoListo' | 'terminada'
+export type SessionEvent = 'pomodoro' | 'descansoListo' | 'terminada' | 'abandonada'
 
 export const newSession = (): Session => ({
-  phase: 'apagada', burnedMs: 0, partialMs: 0, pomodoros: 0, litAt: null, restEndsAt: null, longRest: false, doneAt: null,
+  phase: 'apagada', burnedMs: 0, partialMs: 0, pomodoros: 0, litAt: null, restEndsAt: null, longRest: false, doneAt: null, leftAt: null, abandoned: false,
 })
 
 export const totalMs = (p: Plan) => p.totalMin * MIN
@@ -61,12 +64,22 @@ export const remainingMs = (s: Session, p: Plan, now: number) =>
 export const canLight = (s: Session) => s.phase === 'apagada'
 
 export const light = (s: Session, now: number): Session =>
-  canLight(s) ? { ...s, phase: 'encendida', litAt: now } : s
+  canLight(s) ? { ...s, phase: 'encendida', litAt: now, leftAt: null, abandoned: false } : s
 
 export const snuff = (s: Session, p: Plan, now: number): Session =>
   s.phase === 'encendida'
-    ? { ...s, phase: 'apagada', partialMs: pomodoroElapsed(s, p, now), litAt: null }
+    ? { ...s, phase: 'apagada', partialMs: pomodoroElapsed(s, p, now), litAt: null, leftAt: null }
     : s
+
+/** Margen para volver, en el modo compromiso: un clic afuera sin querer no apaga nada. */
+export const GRACE_MS = 5000
+
+export const leave = (s: Session, p: Plan, now: number): Session =>
+  p.strict && s.phase === 'encendida' && s.leftAt === null ? { ...s, leftAt: now } : s
+
+/** Volvió. Si se pasó del margen no hace nada: `advance` se ocupa de apagarla. */
+export const comeBack = (s: Session, now: number): Session =>
+  s.leftAt !== null && now - s.leftAt < GRACE_MS ? { ...s, leftAt: null } : s
 
 export const isLongRest = (pomodoros: number, p: Plan) => p.longEvery > 0 && pomodoros % p.longEvery === 0
 
@@ -92,10 +105,17 @@ export const advance = (s: Session, p: Plan, now: number): { session: Session; e
   if (next.phase === 'encendida' && next.litAt !== null) {
     const length = currentPomodoroMs(next, p)
     const endsAt = next.litAt + length - next.partialMs
-    if (now >= endsAt) {
+    // En el modo compromiso la vela arde hasta que vence el margen, aunque nos enteremos más tarde.
+    const outAt = p.strict && next.leftAt !== null ? next.leftAt + GRACE_MS : Infinity
+    if (outAt < endsAt) {
+      if (now >= outAt) {
+        next = { ...snuff(next, p, outAt), abandoned: true }
+        events.push('abandonada')
+      }
+    } else if (now >= endsAt) {
       const burned = next.burnedMs + length
       const pomodoros = next.pomodoros + 1
-      const closed = { ...next, burnedMs: burned, pomodoros, partialMs: 0, litAt: null }
+      const closed = { ...next, burnedMs: burned, pomodoros, partialMs: 0, litAt: null, leftAt: null }
       if (burned >= totalMs(p)) {
         next = { ...closed, phase: 'terminada', doneAt: endsAt }
         events.push('terminada')

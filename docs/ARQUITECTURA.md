@@ -26,6 +26,7 @@ flowchart LR
 
 - **El reloj no cuenta, compara horas.** La sesión guarda *cuándo* se encendió. `advance(sesión, plan, ahora)` calcula en qué estado debería estar. Por eso sobrevive a pestañas dormidas, recargas y cierres, y se prueba sin esperar.
 - **El descanso obligatorio vive en el dominio.** `light()` no hace nada si la fase no es `apagada`. El botón deshabilitado es solo la cara visible de esa regla.
+- **Modo compromiso.** Al salir se anota la hora (`leftAt`), nada más. Si vence el margen, `advance` apaga la vela *en ese momento del pasado*. Así funciona aunque el celular congele la página apenas salís.
 - **Un frasco son dos funciones**: radio según la altura y sección según el ángulo (`scene/surface.ts`). Cera, etiqueta y stickers usan las mismas, así que calzan en cualquier frasco sin ajustes a mano.
 - **Todo está dibujado con código.** Moldes y flores son geometría; papeles y madera, canvas; stickers, SVG. No se descargan modelos ni fotos de nadie.
 - **Los sonidos se calculan** en un hilo aparte la primera vez que se usan. Son originales, así que no hay derechos de terceros.
@@ -68,6 +69,7 @@ stateDiagram-v2
 | Sticker | Nombre en `STICKERS` y su SVG en `stickers.ts`, en un cuadro de 128 × 128 |
 | Etiqueta | Nombre en `LABELS` y su dibujo en `DESIGNS` (`paper.ts`) |
 | Esencia o color | `SCENTS`, `WAX_COLORS`, `LABEL_COLORS` |
+| Vela ya armada | Un renglón en `RECIPES` (`domain/presets.ts`). Una prueba controla que sea válida |
 | Frase | `phrases.ts`. `{p}` se reemplaza por el propósito. La cantidad no puede ser múltiplo de 7 (hay una prueba que lo controla) |
 | Sonido | `TRACKS` (`store.ts`), nombre en `player.ts` y receta en `synth.ts` |
 

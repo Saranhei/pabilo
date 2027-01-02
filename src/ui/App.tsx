@@ -38,7 +38,7 @@ export const App = () => {
   // ---------- Taller ----------
   const [draft, setDraft] = useState<Candle>(loadDraft)
   const [selected, setSelected] = useState<string | null>(null)
-  const [tab, setTab] = useState<TabId>('frasco')
+  const [tab, setTab] = useState<TabId>('listas')
   const [needsPurpose, setNeedsPurpose] = useState(false)
   const editId = route.view === 'taller' ? route.id : null
   const [loadedId, setLoadedId] = useState<string | null>(null)
@@ -46,6 +46,7 @@ export const App = () => {
     // Retocar una vela guardada usa una copia; el borrador de la vela nueva queda intacto.
     const saved = candles.find((c) => c.id === editId)
     setLoadedId(editId)
+    setTab(editId ? 'frasco' : 'listas')
     setDraft(saved ?? loadDraft())
     setSelected(null)
   }
@@ -60,7 +61,7 @@ export const App = () => {
   const finish = (lightIt: boolean) => {
     if (!draft.purpose.trim()) {
       setNeedsPurpose(true)
-      setTab('proposito')
+      if (tab !== 'listas') setTab('proposito')
       return
     }
     // Cuenta como creada cuando la guardás, no cuando abriste el taller.
@@ -120,15 +121,29 @@ export const App = () => {
     const tick = () => {
       for (const { candle, event } of actions.tick(Date.now())) {
         announce(candle, event)
-        if (event !== 'pomodoro') setLingerUntil(Date.now() + LINGER_MS)
+        if (event === 'descansoListo' || event === 'terminada') setLingerUntil(Date.now() + LINGER_MS)
       }
     }
     tick()
     const id = setInterval(tick, 500)
-    document.addEventListener('visibilitychange', tick)
+    // Cambiar de pestaña, minimizar, bloquear el celular o pasar a otra ventana: todo cuenta como salir.
+    const out = () => actions.presence(false, Date.now())
+    const back = () => {
+      tick()
+      actions.presence(true, Date.now())
+    }
+    const seen = () => (document.visibilityState === 'hidden' ? out() : back())
+    back()
+    document.addEventListener('visibilitychange', seen)
+    addEventListener('pagehide', out)
+    addEventListener('blur', out)
+    addEventListener('focus', back)
     return () => {
       clearInterval(id)
-      document.removeEventListener('visibilitychange', tick)
+      document.removeEventListener('visibilitychange', seen)
+      removeEventListener('pagehide', out)
+      removeEventListener('blur', out)
+      removeEventListener('focus', back)
     }
   }, [])
   useEffect(() => {
@@ -209,7 +224,7 @@ export const App = () => {
 
       {editing && (
         <div className="panel">
-          <Workshop candle={draft} change={change} tab={tab} setTab={setTab} select={setSelected} frontAngle={() => stage.current?.frontAngle ?? 0} needsPurpose={needsPurpose} />
+          <Workshop candle={draft} change={change} tab={tab} setTab={setTab} select={setSelected} frontAngle={() => stage.current?.frontAngle ?? 0} needsPurpose={needsPurpose} isNew={!editId} />
           <footer>
             <button type="button" className="principal" onClick={() => finish(!editId)}>{editId ? 'Guardar cambios' : 'Encender'}</button>
             {editId
